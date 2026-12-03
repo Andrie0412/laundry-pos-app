@@ -1,0 +1,311 @@
+const express = require('express');
+const cors = require('cors');
+const crypto = require('crypto');
+const { PrismaClient } = require('@prisma/client');
+
+const app = express();
+const prisma = new PrismaClient();
+
+app.use(cors());
+app.use(express.json());
+app.use(express.static('public'));
+
+function generatePublicHash() {
+  return crypto.randomBytes(12).toString('hex');
+}
+
+async function generateInvoiceNumber(storeCode) {
+  const now = new Date();
+  const dd = String(now.getDate()).padStart(2, '0');
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const yy = String(now.getFullYear()).slice(-2);
+  const dateStr = `${dd}${mm}${yy}`;
+
+  const countToday = await prisma.order.count({
+    where: { invoiceNumber: { startsWith: `${storeCode}.${dateStr}` } }
+  });
+  const sequence = String(countToday + 1).padStart(3, '0');
+  return `${storeCode}.${dateStr}.${sequence}`;
+}
+
+// Inisialisasi data awal (Toko, Layanan default, Metode Bayar default)
+async function seedDefaults() {
+  await prisma.tenant.upsert({
+    where: { storeCode: 'WW9LY2' },
+    update: {},
+    create: {
+      storeCode: 'WW9LY2',
+      name: 'Family Laundry Kiloan',
+      address: 'Jl. Poncol Jaya no.47 RT.12/04 Kuningan Barat, Jakarta Selatan',
+      phone: '08561751916',
+      receiptNotes: 'PERHATIAN!! Komplain dilayani 2x24 jam disertai Nota Transaksi. Pengambilan lebih dari 15 hari di luar tanggung jawab kami.'
+    }
+  });
+
+  if ((await prisma.service.count()) === 0) {
+    await prisma.service.createMany({
+      data: [
+        { name: 'Layanan Kiloan (REGULER) - Cuci + Setrika', price: 8000 },
+        { name: 'Layanan Kiloan (EXPRESS) - Cuci + Setrika', price: 12000 },
+        { name: 'Layanan Kiloan (KILAT 6 JAM) - Cuci + Setrika', price: 18000 },
+        { name: 'Cuci Kering Lipat (REGULER)', price: 6000 },
+        { name: 'Setrika Saja (REGULER)', price: 5000 }
+      ]
+    });
+  }
+
+  if ((await prisma.paymentMethod.count()) === 0) {
+    await prisma.paymentMethod.createMany({
+      data: [
+        { name: 'TUNAI (CASH)' },
+        { name: 'GOPAY' },
+        { name: 'LINKAJA' },
+        { name: 'QRIS' },
+        { name: 'TRANSFER BCA' }
+      ]
+    });
+  }
+}
+
+app.get('/api/setup-store', async (req, res) => {
+  await seedDefaults();
+  res.json({ message: 'Data toko, layanan, dan metode pembayaran siap digunakan' });
+});
+
+// ================= MASTER LAYANAN (CRUD) =================
+app.get('/api/services', async (req, res) => {
+  res.json(await prisma.service.findMany({ orderBy: { name: 'asc' } }));
+});
+
+app.post('/api/services', async (req, res) => {
+  const { name, price } = req.body;
+  const created = await prisma.service.create({ data: { name, price: parseInt(price) } });
+  res.json(created);
+});
+
+app.put('/api/services/:id', async (req, res) => {
+  const { name, price } = req.body;
+  const updated = await prisma.service.update({
+    where: { id: req.params.id },
+    data: { name, price: parseInt(price) }
+  });
+  res.json(updated);
+});
+
+app.delete('/api/services/:id', async (req, res) => {
+  await prisma.service.delete({ where: { id: req.params.id } });
+  res.json({ success: true });
+});
+
+// ================= MASTER METODE PEMBAYARAN (CRUD) =================
+app.get('/api/payment-methods', async (req, res) => {
+  res.json(await prisma.paymentMethod.findMany({ orderBy: { name: 'asc' } }));
+});
+
+app.post('/api/payment-methods', async (req, res) => {
+  const { name } = req.body;
+  const created = await prisma.paymentMethod.create({ data: { name } });
+  res.json(created);
+});
+
+app.put('/api/payment-methods/:id', async (req, res) => {
+  const { name } = req.body;
+  const updated = await prisma.paymentMethod.update({
+    where: { id: req.params.id },
+    data: { name }
+  });
+  res.json(updated);
+});
+
+app.delete('/api/payment-methods/:id', async (req, res) => {
+  await prisma.paymentMethod.delete({ where: { id: req.params.id } });
+  res.json({ success: true });
+});
+
+// ================= TRANSAKSI / ORDER (CRUD) =================
+app.get('/api/orders', async (req, res) => {
+  try {
+    const orders = await prisma.order.findMany({
+      orderBy: { receivedAt: 'desc' },
+      take: 100
+    });
+    res.json(orders);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/orders', async (req, res) => {
+  try {
+    const {
+      storeCode = 'WW9LY2',
+      customerName,
+      customerPhone,
+      serviceName,
+      weightKg,
+      pricePerKg,
+      discount = 0,
+      dpAmount = 0,
+      amountPaid = 0,
+      paymentMethod = 'TUNAI (CASH)',
+      garmentDetails = []
+    } = req.body;
+
+    const tenant = await prisma.tenant.findUnique({ where: { storeCode } });
+    if (!tenant) return res.status(404).json({ error: 'Gerai tidak ditemukan' });
+
+    const subtotal = Math.round(weightKg * pricePerKg);
+    const totalAmount = Math.max(0, subtotal - discount);
+    const totalPaidNow = amountPaid > 0 ? amountPaid : dpAmount;
+    const remainingBalance = Math.max(0, totalAmount - totalPaidNow);
+    const changeAmount = Math.max(0, totalPaidNow - totalAmount);
+
+    let paymentStatus = 'UNPAID';
+    if (remainingBalance === 0) paymentStatus = 'PAID';
+    else if (totalPaidNow > 0) paymentStatus = 'PARTIAL';
+
+    const order = await prisma.order.create({
+      data: {
+        publicHash: generatePublicHash(),
+        invoiceNumber: await generateInvoiceNumber(storeCode),
+        tenantId: tenant.id,
+        customerName,
+        customerPhone,
+        serviceName,
+        weightKg: parseFloat(weightKg),
+        pricePerKg: parseInt(pricePerKg),
+        subtotal,
+        discount: parseInt(discount),
+        totalAmount,
+        dpAmount: parseInt(dpAmount),
+        remainingBalance,
+        amountPaid: totalPaidNow,
+        changeAmount,
+        paymentMethod,
+        paymentStatus,
+        workStatus: 'QUEUED',
+        garmentDetails: JSON.stringify(garmentDetails),
+        paidAt: paymentStatus === 'PAID' ? new Date() : null
+      }
+    });
+
+    res.status(201).json({ success: true, data: order });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// EDIT DATA ORDER SECARA LENGKAP (Jika ada salah input)
+app.put('/api/orders/:id', async (req, res) => {
+  try {
+    const {
+      customerName,
+      customerPhone,
+      serviceName,
+      weightKg,
+      pricePerKg,
+      discount = 0,
+      amountPaid = 0,
+      paymentMethod,
+      garmentDetails = []
+    } = req.body;
+
+    const existing = await prisma.order.findUnique({ where: { id: req.params.id } });
+    if (!existing) return res.status(404).json({ error: 'Order tidak ditemukan' });
+
+    const subtotal = Math.round(parseFloat(weightKg) * parseInt(pricePerKg));
+    const totalAmount = Math.max(0, subtotal - parseInt(discount));
+    const paidInt = parseInt(amountPaid);
+    const remainingBalance = Math.max(0, totalAmount - paidInt);
+    const changeAmount = Math.max(0, paidInt - totalAmount);
+
+    let paymentStatus = 'UNPAID';
+    if (remainingBalance === 0) paymentStatus = 'PAID';
+    else if (paidInt > 0) paymentStatus = 'PARTIAL';
+
+    const updated = await prisma.order.update({
+      where: { id: req.params.id },
+      data: {
+        customerName,
+        customerPhone,
+        serviceName,
+        weightKg: parseFloat(weightKg),
+        pricePerKg: parseInt(pricePerKg),
+        subtotal,
+        discount: parseInt(discount),
+        totalAmount,
+        remainingBalance,
+        amountPaid: paidInt,
+        changeAmount,
+        paymentMethod,
+        paymentStatus,
+        garmentDetails: JSON.stringify(garmentDetails),
+        paidAt: paymentStatus === 'PAID' && !existing.paidAt ? new Date() : existing.paidAt
+      }
+    });
+
+    res.json({ success: true, data: updated });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// HAPUS ORDER
+app.delete('/api/orders/:id', async (req, res) => {
+  try {
+    await prisma.order.delete({ where: { id: req.params.id } });
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// UPDATE STATUS CUCIAN / PELUNASAN CEPAT
+app.patch('/api/orders/:invoiceNumber/status', async (req, res) => {
+  try {
+    const { invoiceNumber } = req.params;
+    const { workStatus, payRemaining, paymentMethod } = req.body;
+
+    const existing = await prisma.order.findUnique({ where: { invoiceNumber } });
+    if (!existing) return res.status(404).json({ error: 'Invoice tidak ditemukan' });
+
+    let updateData = {};
+    if (workStatus) {
+      updateData.workStatus = workStatus;
+      if (workStatus === 'PICKED_UP') updateData.pickedUpAt = new Date();
+    }
+
+    if (payRemaining && existing.remainingBalance > 0) {
+      updateData.amountPaid = existing.totalAmount;
+      updateData.remainingBalance = 0;
+      updateData.paymentStatus = 'PAID';
+      updateData.paymentMethod = paymentMethod || existing.paymentMethod;
+      updateData.paidAt = new Date();
+    }
+
+    const updated = await prisma.order.update({
+      where: { invoiceNumber },
+      data: updateData
+    });
+
+    res.json({ success: true, data: updated });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// NOTA PUBLIK
+app.get('/api/public/nota/:publicHash', async (req, res) => {
+  const order = await prisma.order.findUnique({
+    where: { publicHash: req.params.publicHash },
+    include: { tenant: true }
+  });
+
+  if (!order) return res.status(404).json({ error: 'Nota tidak ditemukan' });
+  res.json(order);
+});
+
+const PORT = process.env.PORT || 3000;
+seedDefaults().then(() => {
+  app.listen(PORT, () => console.log(`Server POS Laundry berjalan di port ${PORT}`));
+});
