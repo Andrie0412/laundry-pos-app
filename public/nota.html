@@ -5,121 +5,254 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Nota Digital Laundry</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+  <style>
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; padding: 0 !important; }
+      .nota-card { box-shadow: none !important; border: none !important; max-width: 100% !important; }
+    }
+  </style>
 </head>
-<body class="bg-gray-100 py-6 px-4 font-sans text-gray-800">
-  <div id="receipt-card" class="max-w-md mx-auto bg-white rounded-xl shadow-md overflow-hidden p-6">
-    <div class="text-center border-b pb-4">
-      <h1 id="store-name" class="text-xl font-bold text-blue-700">Memuat...</h1>
-      <p id="store-address" class="text-xs text-gray-500 mt-1"></p>
-      <p id="store-phone" class="text-xs text-gray-600 font-medium mt-1"></p>
-      <div class="mt-3 flex justify-center">
-        <svg id="barcode"></svg>
+<body class="bg-gray-100 min-h-screen py-6 px-4 font-sans text-gray-800">
+
+  <div id="loading" class="max-w-md mx-auto text-center py-12 text-gray-500 text-sm">
+    Memuat nota transaksi...
+  </div>
+
+  <div id="error-box" class="hidden max-w-md mx-auto bg-white rounded-xl shadow p-6 text-center">
+    <p class="text-red-600 font-bold mb-1">Nota Tidak Ditemukan</p>
+    <p class="text-xs text-gray-500">Pastikan tautan nota yang Anda buka sudah benar.</p>
+  </div>
+
+  <div id="nota-container" class="hidden max-w-md mx-auto bg-white rounded-2xl shadow-lg overflow-hidden border border-gray-200 nota-card">
+    
+    <!-- Header Toko -->
+    <div class="bg-blue-700 text-white p-5 text-center">
+      <h1 id="store-name" class="text-lg font-bold uppercase tracking-wide">Family Laundry</h1>
+      <p id="store-address" class="text-xs text-blue-100 mt-1"></p>
+      <p id="store-phone" class="text-xs text-blue-100 mt-0.5"></p>
+    </div>
+
+    <!-- Status Cucian & Status Bayar -->
+    <div class="px-5 py-3 bg-gray-50 border-b flex justify-between items-center text-xs">
+      <div>
+        <span class="text-gray-500 block">Status Cucian:</span>
+        <span id="work-status" class="font-bold text-blue-700"></span>
+      </div>
+      <div class="text-right">
+        <span class="text-gray-500 block">Status Pembayaran:</span>
+        <span id="payment-badge" class="inline-block px-2.5 py-0.5 rounded font-bold"></span>
       </div>
     </div>
 
-    <div class="py-4 border-b">
-      <h2 id="customer-name" class="text-lg font-bold uppercase"></h2>
-      <p id="service-name" class="text-sm text-gray-600"></p>
-      
-      <div class="mt-3 flex justify-between items-center bg-blue-50 p-3 rounded-lg">
-        <span class="text-xs font-semibold text-gray-600">STATUS CUCIAN</span>
-        <span id="work-status" class="px-3 py-1 text-xs font-bold rounded-full bg-blue-600 text-white"></span>
+    <!-- Info Invoice & Pelanggan -->
+    <div class="p-5 space-y-3 text-xs border-b border-dashed">
+      <div class="flex justify-between">
+        <span class="text-gray-500">No. Invoice</span>
+        <span id="invoice-number" class="font-mono font-bold text-gray-800"></span>
       </div>
-
-      <div class="mt-3 text-xs text-gray-500 space-y-1">
-        <div class="flex justify-between"><span>Order Diterima:</span><span id="received-at" class="font-medium text-gray-700"></span></div>
-        <div class="flex justify-between"><span>Terakhir Diperbarui:</span><span id="updated-at" class="font-medium text-gray-700"></span></div>
+      <div class="flex justify-between">
+        <span class="text-gray-500">Tanggal Masuk</span>
+        <span id="received-at" class="font-medium"></span>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-gray-500">Pelanggan</span>
+        <span id="customer-name" class="font-bold uppercase"></span>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-gray-500">No. WhatsApp</span>
+        <span id="customer-phone" class="font-mono"></span>
       </div>
     </div>
 
-    <div class="py-4 border-b text-sm space-y-2">
-      <div class="flex justify-between">
-        <span class="text-gray-500">Status Pembayaran</span>
-        <span id="payment-status" class="font-bold text-green-600"></span>
+    <!-- Rincian Layanan -->
+    <div class="p-5 space-y-2 text-xs border-b border-dashed">
+      <p class="font-bold text-gray-700 uppercase">Rincian Layanan</p>
+      <div class="flex justify-between items-start">
+        <div>
+          <p id="service-name" class="font-semibold text-gray-800"></p>
+          <p id="weight-detail" class="text-gray-500 mt-0.5"></p>
+        </div>
+        <p id="subtotal" class="font-semibold"></p>
       </div>
-      <div class="flex justify-between">
-        <span class="text-gray-500">Metode Pembayaran</span>
-        <span id="payment-method" class="font-semibold"></span>
+
+      <div id="garment-box" class="hidden bg-gray-50 p-2.5 rounded text-[11px] text-gray-600 mt-2">
+        <span class="font-semibold">Item Pakaian:</span> <span id="garment-list"></span>
       </div>
-      <div class="flex justify-between pt-2 border-t border-dashed">
-        <span id="weight-detail"></span>
-        <span id="subtotal" class="font-semibold"></span>
-      </div>
-      <div class="flex justify-between text-xs text-gray-500">
+    </div>
+
+    <!-- Rincian Biaya -->
+    <div class="p-5 space-y-2 text-xs border-b">
+      <div id="discount-row" class="hidden flex justify-between text-green-600">
         <span>Diskon</span>
         <span id="discount"></span>
       </div>
-      <div class="flex justify-between font-bold text-base pt-2 border-t">
-        <span>Total Harga</span>
+      <div class="flex justify-between text-sm font-bold text-gray-900 pt-1">
+        <span>Total Tagihan</span>
         <span id="total-amount"></span>
       </div>
-      <div class="flex justify-between text-xs">
-        <span>Sisa Bayar</span>
-        <span id="remaining-balance" class="font-semibold text-red-600"></span>
+      <div class="flex justify-between text-gray-600">
+        <span>Sudah Dibayar (<span id="payment-method"></span>)</span>
+        <span id="amount-paid"></span>
       </div>
-      <div class="flex justify-between text-xs">
-        <span>Dibayar</span>
-        <span id="amount-paid" class="font-semibold"></span>
+      <div id="remaining-row" class="flex justify-between font-bold text-red-600 text-sm pt-1 border-t">
+        <span>Sisa Tagihan</span>
+        <span id="remaining-balance"></span>
       </div>
     </div>
 
-    <details class="py-3 border-b text-xs cursor-pointer">
-      <summary class="font-semibold text-blue-600 text-center">Ketuk/Sentuh untuk lebih rinci</summary>
-      <ul id="garment-list" class="mt-2 space-y-1 text-gray-600 pl-4 list-disc"></ul>
-    </details>
+    <!-- KOTAK PEMBAYARAN PELANGGAN (MUNCUL OTOMATIS JIKA BELUM LUNAS) -->
+    <div id="unpaid-payment-info" class="px-5 pt-4"></div>
 
-    <div class="pt-4 text-[11px] text-gray-500 leading-relaxed">
-      <p class="font-bold text-gray-700 mb-1">Catatan:</p>
-      <p id="receipt-notes" class="whitespace-pre-line"></p>
-      <p class="text-center text-gray-400 mt-4 font-semibold">Powered by LaundryPOS</p>
+    <!-- Catatan Toko -->
+    <div class="p-5 text-[11px] text-gray-500 text-center leading-relaxed">
+      <p id="receipt-notes"></p>
+      <p class="mt-2 font-semibold text-gray-600">Terima kasih telah mempercayakan cucian Anda kepada kami!</p>
     </div>
+
+    <!-- Tombol Aksi Bawah -->
+    <div class="p-4 bg-gray-50 border-t flex gap-2 no-print">
+      <button onclick="window.print()"
+        class="flex-1 bg-gray-800 hover:bg-gray-900 text-white font-bold py-2.5 rounded-lg text-xs">
+        Cetak / Simpan PDF
+      </button>
+      <a id="wa-confirm-btn" href="#" target="_blank"
+        class="hidden flex-1 bg-green-600 hover:bg-green-700 text-white font-bold py-2.5 rounded-lg text-xs text-center">
+        Kirim Bukti Bayar (WA)
+      </a>
+    </div>
+
   </div>
 
   <script>
-    const formatRp = (num) => 'Rp. ' + Number(num).toLocaleString('id-ID');
-    const statusMap = {
+    const formatRp = (num) => 'Rp ' + Number(num || 0).toLocaleString('id-ID');
+
+    const statusLabels = {
       QUEUED: 'Antrian Cuci',
       WASHING: 'Sedang Dicuci',
       IRONING: 'Sedang Disetrika',
-      READY: 'Sudah Selesai',
+      READY: 'Selesai (Siap Diambil)',
       PICKED_UP: 'Sudah Diambil'
     };
 
-    const urlParams = new URLSearchParams(window.location.search);
-    const hash = urlParams.get('id');
-
-    async function loadReceipt() {
-      const res = await fetch(`/api/public/nota/${hash}`);
-      const data = await res.json();
-
-      document.getElementById('store-name').innerText = data.tenant.name;
-      document.getElementById('store-address').innerText = data.tenant.address;
-      document.getElementById('store-phone').innerText = 'No. HP ' + data.tenant.phone;
-      JsBarcode("#barcode", data.invoiceNumber, { height: 45, fontSize: 13 });
-
-      document.getElementById('customer-name').innerText = data.customerName;
-      document.getElementById('service-name').innerText = data.serviceName;
-      document.getElementById('work-status').innerText = statusMap[data.workStatus] || data.workStatus;
-      document.getElementById('received-at').innerText = new Date(data.receivedAt).toLocaleString('id-ID');
-      document.getElementById('updated-at').innerText = new Date(data.updatedAt).toLocaleString('id-ID');
-
-      document.getElementById('payment-status').innerText = data.paymentStatus === 'PAID' ? 'Lunas' : 'Belum Lunas';
-      document.getElementById('payment-method').innerText = data.paymentMethod;
-      document.getElementById('weight-detail').innerText = `${data.weightKg} Kg (@ ${formatRp(data.pricePerKg)})`;
-      document.getElementById('subtotal').innerText = formatRp(data.subtotal);
-      document.getElementById('discount').innerText = formatRp(data.discount);
-      document.getElementById('total-amount').innerText = formatRp(data.totalAmount);
-      document.getElementById('remaining-balance').innerText = formatRp(data.remainingBalance);
-      document.getElementById('amount-paid').innerText = formatRp(data.amountPaid);
-      document.getElementById('receipt-notes').innerText = data.tenant.receiptNotes;
-
-      const items = JSON.parse(data.garmentDetails || '[]');
-      const listEl = document.getElementById('garment-list');
-      listEl.innerHTML = items.length ? items.map(i => `<li>${i}</li>`).join('') : '<li>Tidak ada rincian helai pakaian</li>';
+    function copyAccount(accNo, methodName) {
+      navigator.clipboard.writeText(accNo);
+      alert(`Nomor ${methodName} (${accNo}) berhasil disalin!`);
     }
 
-    if (hash) loadReceipt();
+    async function loadNota() {
+      const params = new URLSearchParams(window.location.search);
+      const hash = params.get('id');
+
+      if (!hash) {
+        document.getElementById('loading').classList.add('hidden');
+        document.getElementById('error-box').classList.remove('hidden');
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/public/nota/${hash}`);
+        if (!res.ok) throw new Error('Nota tidak ditemukan');
+        const order = await res.json();
+
+        document.getElementById('loading').classList.add('hidden');
+        document.getElementById('nota-container').classList.remove('hidden');
+
+        // Info Toko
+        document.getElementById('store-name').innerText = order.tenant?.name || 'Family Laundry';
+        document.getElementById('store-address').innerText = order.tenant?.address || '';
+        document.getElementById('store-phone').innerText = order.tenant?.phone ? 'WA/Telp: ' + order.tenant.phone : '';
+        document.getElementById('receipt-notes').innerText = order.tenant?.receiptNotes || '';
+
+        // Status Cucian & Bayar
+        document.getElementById('work-status').innerText = statusLabels[order.workStatus] || order.workStatus;
+        const isPaid = order.paymentStatus === 'PAID';
+        const badge = document.getElementById('payment-badge');
+        badge.innerText = isPaid ? 'LUNAS' : 'BELUM LUNAS';
+        badge.className = isPaid
+          ? 'inline-block px-2.5 py-0.5 rounded font-bold bg-green-100 text-green-700'
+          : 'inline-block px-2.5 py-0.5 rounded font-bold bg-red-100 text-red-700';
+
+        // Info Pelanggan & Invoice
+        document.getElementById('invoice-number').innerText = order.invoiceNumber;
+        document.getElementById('received-at').innerText = new Date(order.receivedAt).toLocaleString('id-ID');
+        document.getElementById('customer-name').innerText = order.customerName;
+        document.getElementById('customer-phone').innerText = order.customerPhone;
+
+        // Rincian Layanan
+        document.getElementById('service-name').innerText = order.serviceName;
+        document.getElementById('weight-detail').innerText = `${order.weightKg} Kg x ${formatRp(order.pricePerKg)}`;
+        document.getElementById('subtotal').innerText = formatRp(order.subtotal);
+
+        const garments = JSON.parse(order.garmentDetails || '[]');
+        if (garments.length > 0) {
+          document.getElementById('garment-box').classList.remove('hidden');
+          document.getElementById('garment-list').innerText = garments.join(', ');
+        }
+
+        // Rincian Biaya
+        if (order.discount > 0) {
+          document.getElementById('discount-row').classList.remove('hidden');
+          document.getElementById('discount').innerText = '- ' + formatRp(order.discount);
+        }
+        document.getElementById('total-amount').innerText = formatRp(order.totalAmount);
+        document.getElementById('payment-method').innerText = order.paymentMethod;
+        document.getElementById('amount-paid').innerText = formatRp(order.amountPaid);
+
+        if (isPaid) {
+          document.getElementById('remaining-row').classList.add('hidden');
+        } else {
+          document.getElementById('remaining-balance').innerText = formatRp(order.remainingBalance);
+        }
+
+        // TAMPILKAN REKENING / E-WALLET JIKA BELUM LUNAS
+        const paymentBox = document.getElementById('unpaid-payment-info');
+        if (!isPaid && order.paymentMethods && order.paymentMethods.length > 0) {
+          const activeAccounts = order.paymentMethods.filter(m => m.accountNo && m.accountNo.trim() !== '');
+          if (activeAccounts.length > 0) {
+            paymentBox.innerHTML = `
+              <div class="p-3.5 bg-red-50 border border-dashed border-red-400 rounded-xl text-left">
+                <div class="text-xs font-bold text-red-700 uppercase mb-1">
+                  Metode Pembayaran / Transfer
+                </div>
+                <p class="text-[11px] text-gray-600 mb-2.5">
+                  Silakan lakukan pembayaran sebesar <strong class="text-red-700">${formatRp(order.remainingBalance)}</strong> melalui salah satu rekening/e-wallet berikut:
+                </p>
+                <div class="space-y-2">
+                  ${activeAccounts.map(m => `
+                    <div class="flex justify-between items-center bg-white px-3 py-2 rounded-lg border border-red-200">
+                      <div>
+                        <div class="font-bold text-gray-800 text-xs">${m.name}</div>
+                        <div class="font-mono text-sm text-blue-700 font-bold">${m.accountNo}</div>
+                        ${m.accountName ? `<div class="text-[10px] text-gray-500">a.n. ${m.accountName}</div>` : ''}
+                      </div>
+                      <button type="button" onclick="copyAccount('${m.accountNo}', '${m.name}')"
+                        class="bg-blue-600 hover:bg-blue-700 text-white px-2.5 py-1.5 rounded text-[11px] font-bold">
+                        Salin
+                      </button>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            `;
+          }
+
+          // Aktifkan tombol Kirim Bukti Bayar ke WA Toko
+          if (order.tenant?.phone) {
+            const storeWa = order.tenant.phone.replace(/^0/, '62');
+            const msg = encodeURIComponent(`Halo ${order.tenant.name}, saya *${order.customerName}* ingin mengirimkan bukti pembayaran untuk nota *${order.invoiceNumber}* sebesar *${formatRp(order.remainingBalance)}*.`);
+            const waBtn = document.getElementById('wa-confirm-btn');
+            waBtn.href = `https://wa.me/${storeWa}?text=${msg}`;
+            waBtn.classList.remove('hidden');
+          }
+        }
+      } catch (err) {
+        document.getElementById('loading').classList.add('hidden');
+        document.getElementById('error-box').classList.remove('hidden');
+      }
+    }
+
+    loadNota();
   </script>
 </body>
 </html>
