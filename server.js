@@ -194,12 +194,22 @@ app.post('/api/orders', async (req, res) => {
       garmentDetails = []
     } = req.body;
 
-    const tenant = await prisma.tenant.findUnique({ where: { storeCode } });
-    if (!tenant) return res.status(404).json({ error: 'Gerai tidak ditemukan' });
+    // Otomatis buat data gerai jika belum ada di database
+    const tenant = await prisma.tenant.upsert({
+      where: { storeCode },
+      update: {},
+      create: {
+        storeCode: 'WW9LY2',
+        name: 'Family Laundry Kiloan',
+        address: 'Jl. Poncol Jaya no.47 RT.12/04 Kuningan Barat, Jakarta Selatan',
+        phone: '08561751916',
+        receiptNotes: 'PERHATIAN!! Komplain dilayani 2x24 jam disertai Nota Transaksi. Pengambilan lebih dari 15 hari di luar tanggung jawab kami.'
+      }
+    });
 
-    const subtotal = Math.round(weightKg * pricePerKg);
-    const totalAmount = Math.max(0, subtotal - discount);
-    const totalPaidNow = amountPaid > 0 ? amountPaid : dpAmount;
+    const subtotal = Math.round(parseFloat(weightKg) * parseInt(pricePerKg));
+    const totalAmount = Math.max(0, subtotal - parseInt(discount));
+    const totalPaidNow = parseInt(amountPaid) > 0 ? parseInt(amountPaid) : parseInt(dpAmount);
     const remainingBalance = Math.max(0, totalAmount - totalPaidNow);
     const changeAmount = Math.max(0, totalPaidNow - totalAmount);
 
@@ -310,61 +320,4 @@ app.patch('/api/orders/:invoiceNumber/status', async (req, res) => {
     const { workStatus, payRemaining, paymentMethod } = req.body;
 
     const existing = await prisma.order.findUnique({ where: { invoiceNumber } });
-    if (!existing) return res.status(404).json({ error: 'Invoice tidak ditemukan' });
-
-    let updateData = {};
-    if (workStatus) {
-      updateData.workStatus = workStatus;
-      if (workStatus === 'PICKED_UP') updateData.pickedUpAt = new Date();
-    }
-
-    if (payRemaining && existing.remainingBalance > 0) {
-      updateData.amountPaid = existing.totalAmount;
-      updateData.remainingBalance = 0;
-      updateData.paymentStatus = 'PAID';
-      updateData.paymentMethod = paymentMethod || existing.paymentMethod;
-      updateData.paidAt = new Date();
-    }
-
-    const updated = await prisma.order.update({
-      where: { invoiceNumber },
-      data: updateData
-    });
-
-    res.json({ success: true, data: updated });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-// NOTA PUBLIK (Menyertakan daftar rekening/e-wallet dari Master Pembayaran)
-app.get('/api/public/nota/:publicHash', async (req, res) => {
-  try {
-    const order = await prisma.order.findUnique({
-      where: { publicHash: req.params.publicHash },
-      include: { tenant: true }
-    });
-
-    if (!order) return res.status(404).json({ error: 'Nota tidak ditemukan' });
-
-    const paymentMethods = await prisma.paymentMethod.findMany({
-      where: {
-        accountNo: { not: '' }
-      },
-      orderBy: { name: 'asc' }
-    });
-
-    res.json({ ...order, paymentMethods });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-seedDefaults().catch(console.error);
-
-if (require.main === module) {
-  const PORT = process.env.PORT || 3000;
-  app.listen(PORT, () => console.log(`Server POS Laundry berjalan di port ${PORT}`));
-}
-
-module.exports = app;
+    if (!existing) return res.status(404).json({ error: 'Invoice tidak ditemukan
