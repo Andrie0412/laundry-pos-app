@@ -37,7 +37,7 @@ async function generateInvoiceNumber(storeCode) {
   return `${storeCode}.${dateStr}.${sequence}`;
 }
 
-// Inisialisasi data awal (Toko, Layanan default, Metode Bayar default)
+// Inisialisasi data awal (Toko, Layanan default, Metode Bayar default + No Rekening)
 async function seedDefaults() {
   await prisma.tenant.upsert({
     where: { storeCode: 'WW9LY2' },
@@ -66,11 +66,11 @@ async function seedDefaults() {
   if ((await prisma.paymentMethod.count()) === 0) {
     await prisma.paymentMethod.createMany({
       data: [
-        { name: 'TUNAI (CASH)' },
-        { name: 'GOPAY' },
-        { name: 'LINKAJA' },
-        { name: 'QRIS' },
-        { name: 'TRANSFER BCA' }
+        { name: 'TUNAI (CASH)', accountNo: '', accountName: '' },
+        { name: 'GOPAY', accountNo: '08561751916', accountName: 'Family Laundry' },
+        { name: 'LINKAJA', accountNo: '08561751916', accountName: 'Family Laundry' },
+        { name: 'QRIS', accountNo: 'Scan di Kasir / Minta QR via WA', accountName: 'Family Laundry' },
+        { name: 'TRANSFER BCA', accountNo: '1234567890', accountName: 'Family Laundry' }
       ]
     });
   }
@@ -83,52 +83,86 @@ app.get('/api/setup-store', async (req, res) => {
 
 // ================= MASTER LAYANAN (CRUD) =================
 app.get('/api/services', async (req, res) => {
-  res.json(await prisma.service.findMany({ orderBy: { name: 'asc' } }));
+  try {
+    res.json(await prisma.service.findMany({ orderBy: { name: 'asc' } }));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 app.post('/api/services', async (req, res) => {
-  const { name, price } = req.body;
-  const created = await prisma.service.create({ data: { name, price: parseInt(price) } });
-  res.json(created);
+  try {
+    const { name, price } = req.body;
+    const created = await prisma.service.create({ data: { name, price: parseInt(price) } });
+    res.json(created);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 app.put('/api/services/:id', async (req, res) => {
-  const { name, price } = req.body;
-  const updated = await prisma.service.update({
-    where: { id: req.params.id },
-    data: { name, price: parseInt(price) }
-  });
-  res.json(updated);
+  try {
+    const { name, price } = req.body;
+    const updated = await prisma.service.update({
+      where: { id: req.params.id },
+      data: { name, price: parseInt(price) }
+    });
+    res.json(updated);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 app.delete('/api/services/:id', async (req, res) => {
-  await prisma.service.delete({ where: { id: req.params.id } });
-  res.json({ success: true });
+  try {
+    await prisma.service.delete({ where: { id: req.params.id } });
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // ================= MASTER METODE PEMBAYARAN (CRUD) =================
 app.get('/api/payment-methods', async (req, res) => {
-  res.json(await prisma.paymentMethod.findMany({ orderBy: { name: 'asc' } }));
+  try {
+    res.json(await prisma.paymentMethod.findMany({ orderBy: { name: 'asc' } }));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 app.post('/api/payment-methods', async (req, res) => {
-  const { name } = req.body;
-  const created = await prisma.paymentMethod.create({ data: { name } });
-  res.json(created);
+  try {
+    const { name, accountNo = '', accountName = '' } = req.body;
+    const created = await prisma.paymentMethod.create({
+      data: { name, accountNo, accountName }
+    });
+    res.json(created);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 app.put('/api/payment-methods/:id', async (req, res) => {
-  const { name } = req.body;
-  const updated = await prisma.paymentMethod.update({
-    where: { id: req.params.id },
-    data: { name }
-  });
-  res.json(updated);
+  try {
+    const { name, accountNo = '', accountName = '' } = req.body;
+    const updated = await prisma.paymentMethod.update({
+      where: { id: req.params.id },
+      data: { name, accountNo, accountName }
+    });
+    res.json(updated);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 app.delete('/api/payment-methods/:id', async (req, res) => {
-  await prisma.paymentMethod.delete({ where: { id: req.params.id } });
-  res.json({ success: true });
+  try {
+    await prisma.paymentMethod.delete({ where: { id: req.params.id } });
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // ================= TRANSAKSI / ORDER (CRUD) =================
@@ -303,18 +337,29 @@ app.patch('/api/orders/:invoiceNumber/status', async (req, res) => {
   }
 });
 
-// NOTA PUBLIK
+// NOTA PUBLIK (Menyertakan daftar rekening/e-wallet dari Master Pembayaran)
 app.get('/api/public/nota/:publicHash', async (req, res) => {
-  const order = await prisma.order.findUnique({
-    where: { publicHash: req.params.publicHash },
-    include: { tenant: true }
-  });
+  try {
+    const order = await prisma.order.findUnique({
+      where: { publicHash: req.params.publicHash },
+      include: { tenant: true }
+    });
 
-  if (!order) return res.status(404).json({ error: 'Nota tidak ditemukan' });
-  res.json(order);
+    if (!order) return res.status(404).json({ error: 'Nota tidak ditemukan' });
+
+    const paymentMethods = await prisma.paymentMethod.findMany({
+      where: {
+        accountNo: { not: '' }
+      },
+      orderBy: { name: 'asc' }
+    });
+
+    res.json({ ...order, paymentMethods });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
-const PORT = process.env.PORT || 3000;
 seedDefaults().catch(console.error);
 
 if (require.main === module) {

@@ -52,6 +52,8 @@ model Service {
 }
 
 model PaymentMethod {
-  id   String @id @default(uuid())
-  name String
+  id          String  @id @default(uuid())
+  name        String
+  accountNo   String?
+  accountName String?
 }

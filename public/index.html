@@ -46,7 +46,7 @@
       <form id="order-form" class="space-y-3 text-sm">
         <div>
           <label class="block font-medium text-gray-700 mb-1">Nama Pelanggan *</label>
-          <input type="text" id="customerName" required placeholder="Contoh: BRO PUTUT"
+          <input type="text" id="customerName" required placeholder="Nama Customer"
             class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
         </div>
 
@@ -168,15 +168,19 @@
   </div>
 
   <!-- ==================== SECTION 3: MASTER METODE PEMBAYARAN ==================== -->
-  <div id="section-pembayaran" class="hidden max-w-3xl mx-auto p-6">
+  <div id="section-pembayaran" class="hidden max-w-4xl mx-auto p-6">
     <div class="bg-white rounded-xl shadow-md p-6">
       <h2 class="text-lg font-bold text-gray-800 border-b pb-3 mb-4">Kelola Master Metode Pembayaran</h2>
       
       <!-- Form Tambah Pembayaran -->
-      <form id="payment-form" class="flex gap-3 mb-6 bg-gray-50 p-4 rounded-lg border">
-        <input type="text" id="newPaymentName" required placeholder="Nama Pembayaran (misal: SHOPEEPAY / DANA / BCA)"
-          class="flex-1 border rounded-lg px-3 py-2 text-sm bg-white">
-        <button type="submit" class="bg-blue-700 hover:bg-blue-800 text-white font-bold py-2 px-6 rounded-lg text-sm">
+      <form id="payment-form" class="grid grid-cols-1 sm:grid-cols-4 gap-3 mb-6 bg-gray-50 p-4 rounded-lg border">
+        <input type="text" id="newPaymentName" required placeholder="Nama (misal: BCA / GOPAY)"
+          class="border rounded-lg px-3 py-2 text-sm bg-white">
+        <input type="text" id="newPaymentAccountNo" placeholder="No. Rek / No. HP (kosongkan jika Tunai)"
+          class="border rounded-lg px-3 py-2 text-sm bg-white">
+        <input type="text" id="newPaymentAccountName" placeholder="Atas Nama (misal: Andrie)"
+          class="border rounded-lg px-3 py-2 text-sm bg-white">
+        <button type="submit" class="bg-blue-700 hover:bg-blue-800 text-white font-bold py-2 px-4 rounded-lg text-sm">
           + Tambah Pembayaran
         </button>
       </form>
@@ -184,7 +188,9 @@
       <table class="w-full text-left border-collapse text-sm">
         <thead>
           <tr class="bg-gray-100 border-b text-xs uppercase text-gray-600">
-            <th class="py-3 px-4">Nama Metode Pembayaran</th>
+            <th class="py-3 px-4">Metode Pembayaran</th>
+            <th class="py-3 px-4">No. Rekening / E-Wallet</th>
+            <th class="py-3 px-4">Atas Nama</th>
             <th class="py-3 px-4 text-center">Aksi</th>
           </tr>
         </thead>
@@ -313,9 +319,11 @@
       // Render Tabel Master Pembayaran
       document.getElementById('payments-table-body').innerHTML = allPayments.map(p => `
         <tr class="hover:bg-gray-50">
-          <td class="py-3 px-4 font-medium">${p.name}</td>
+          <td class="py-3 px-4 font-bold">${p.name}</td>
+          <td class="py-3 px-4 font-mono text-blue-700">${p.accountNo || '-'}</td>
+          <td class="py-3 px-4 text-gray-600">${p.accountName || '-'}</td>
           <td class="py-3 px-4 text-center space-x-1">
-            <button onclick="editPayment('${p.id}', '${p.name}')" class="bg-amber-500 text-white px-2.5 py-1 rounded text-xs font-semibold">Ubah</button>
+            <button onclick="editPayment('${p.id}', '${p.name}', '${p.accountNo || ''}', '${p.accountName || ''}')" class="bg-amber-500 text-white px-2.5 py-1 rounded text-xs font-semibold">Ubah</button>
             <button onclick="deletePayment('${p.id}')" class="bg-red-600 text-white px-2.5 py-1 rounded text-xs font-semibold">Hapus</button>
           </td>
         </tr>
@@ -362,19 +370,28 @@
       await fetch('/api/payment-methods', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: document.getElementById('newPaymentName').value })
+        body: JSON.stringify({
+          name: document.getElementById('newPaymentName').value,
+          accountNo: document.getElementById('newPaymentAccountNo').value,
+          accountName: document.getElementById('newPaymentAccountName').value
+        })
       });
       e.target.reset();
       loadMasterData();
     });
 
-    async function editPayment(id, oldName) {
+    async function editPayment(id, oldName, oldAccNo, oldAccName) {
       const name = prompt('Ubah Nama Metode Pembayaran:', oldName);
       if (!name) return;
+      const accountNo = prompt('Ubah No. Rekening / No. HP (kosongkan jika Tunai):', oldAccNo);
+      if (accountNo === null) return;
+      const accountName = prompt('Ubah Atas Nama Pemilik Rekening:', oldAccName);
+      if (accountName === null) return;
+
       await fetch(`/api/payment-methods/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name })
+        body: JSON.stringify({ name, accountNo, accountName })
       });
       loadMasterData();
     }
