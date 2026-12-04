@@ -1,6 +1,7 @@
 const express = require('express');
 const cors = require('cors');
 const crypto = require('crypto');
+const path = require('path');
 const { PrismaClient } = require('@prisma/client');
 
 const app = express();
@@ -8,7 +9,15 @@ const prisma = new PrismaClient();
 
 app.use(cors());
 app.use(express.json());
-app.use(express.static('public'));
+app.use(express.static(path.join(__dirname, 'public')));
+
+app.get('/', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+app.get('/nota.html', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'nota.html'));
+});
 
 function generatePublicHash() {
   return crypto.randomBytes(12).toString('hex');
@@ -306,6 +315,11 @@ app.get('/api/public/nota/:publicHash', async (req, res) => {
 });
 
 const PORT = process.env.PORT || 3000;
-seedDefaults().then(() => {
+seedDefaults().catch(console.error);
+
+if (require.main === module) {
+  const PORT = process.env.PORT || 3000;
   app.listen(PORT, () => console.log(`Server POS Laundry berjalan di port ${PORT}`));
-});
+}
+
+module.exports = app;
