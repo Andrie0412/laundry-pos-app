@@ -24,19 +24,32 @@ function generatePublicHash() {
 }
 
 async function generateInvoiceNumber(storeCode) {
-  const now = new Date();
+  // Gunakan tanggal zona waktu WIB (Asia/Jakarta)
+  const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Jakarta' }));
   const dd = String(now.getDate()).padStart(2, '0');
   const mm = String(now.getMonth() + 1).padStart(2, '0');
   const yy = String(now.getFullYear()).slice(-2);
   const dateStr = `${dd}${mm}${yy}`;
+  const prefix = `${storeCode}.${dateStr}.`;
 
-  const countToday = await prisma.order.count({
-    where: { invoiceNumber: { startsWith: `${storeCode}.${dateStr}` } }
+  // Cari invoice terakhir hari ini berdasarkan urutan terbesar (bukan count)
+  const lastOrder = await prisma.order.findFirst({
+    where: { invoiceNumber: { startsWith: prefix } },
+    orderBy: { invoiceNumber: 'desc' }
   });
-  const sequence = String(countToday + 1).padStart(3, '0');
-  return `${storeCode}.${dateStr}.${sequence}`;
-}
 
+  let nextNumber = 1;
+  if (lastOrder) {
+    const parts = lastOrder.invoiceNumber.split('.');
+    const lastSeq = parseInt(parts[parts.length - 1], 10);
+    if (!isNaN(lastSeq)) {
+      nextNumber = lastSeq + 1;
+    }
+  }
+
+  const sequence = String(nextNumber).padStart(3, '0');
+  return `${prefix}${sequence}`;
+}
 // Inisialisasi data awal (Toko, Layanan default, Metode Bayar default + No Rekening)
 async function seedDefaults() {
   await prisma.tenant.upsert({
