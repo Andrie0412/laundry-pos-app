@@ -51,18 +51,30 @@
       </div>
 
       <!-- Menu Tab -->
-      <nav class="flex items-center bg-slate-100/90 p-1 rounded-xl border border-slate-200/60 text-xs font-medium">
+      <nav class="flex items-center bg-slate-100/90 p-1 rounded-xl border border-slate-200/60 text-xs font-medium overflow-x-auto max-w-full">
         <button onclick="switchTab('kasir')" id="tab-btn-kasir"
-          class="px-3.5 py-1.5 rounded-lg bg-white text-slate-900 shadow-sm ring-1 ring-slate-200/70 transition whitespace-nowrap">
-          Kasir & Daftar Cucian
+          class="px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-sm ring-1 ring-slate-200/70 transition whitespace-nowrap">
+          Kasir
         </button>
         <button onclick="switchTab('layanan')" id="tab-btn-layanan"
-          class="px-3.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition whitespace-nowrap">
-          Master Layanan
+          class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition whitespace-nowrap">
+          Layanan
         </button>
         <button onclick="switchTab('pembayaran')" id="tab-btn-pembayaran"
-          class="px-3.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition whitespace-nowrap">
-          Master Pembayaran
+          class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition whitespace-nowrap">
+          Pembayaran
+        </button>
+        <button onclick="switchTab('laporan')" id="tab-btn-laporan"
+          class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition whitespace-nowrap">
+          Laporan
+        </button>
+        <button onclick="switchTab('akun')" id="tab-btn-akun"
+          class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition whitespace-nowrap">
+          Akun
+        </button>
+        <button onclick="switchTab('cabang')" id="tab-btn-cabang"
+          class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition whitespace-nowrap">
+          Cabang
         </button>
       </nav>
 
@@ -293,6 +305,312 @@
     </div>
   </section>
 
+  <!-- ==================== SECTION 4: LAPORAN KEUANGAN & MONITORING ==================== -->
+  <section id="section-laporan" class="hidden max-w-6xl mx-auto px-4 py-6 space-y-5">
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-6">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-100">
+        <div>
+          <h2 class="text-base font-semibold text-slate-900">Laporan Keuangan &amp; Performa</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Ringkasan harian, mingguan, dan bulanan (WIB)</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex bg-slate-100 p-0.5 rounded-lg text-xs font-medium">
+            <button type="button" onclick="setReportPeriod('daily')" id="rep-btn-daily" class="px-3 py-1 rounded-md bg-white text-slate-900 shadow-sm">Harian</button>
+            <button type="button" onclick="setReportPeriod('weekly')" id="rep-btn-weekly" class="px-3 py-1 rounded-md text-slate-600 hover:text-slate-900">Mingguan</button>
+            <button type="button" onclick="setReportPeriod('monthly')" id="rep-btn-monthly" class="px-3 py-1 rounded-md text-slate-600 hover:text-slate-900">Bulanan</button>
+          </div>
+          <input type="date" id="report-date" onchange="loadReport()"
+            class="border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs bg-white text-slate-800 focus:outline-none focus:border-slate-400">
+          <select id="report-branch" onchange="loadReport()"
+            class="hidden border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs bg-white text-slate-800 focus:outline-none focus:border-slate-400">
+          </select>
+          <button type="button" onclick="loadReport()"
+            class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-900 hover:bg-slate-800 text-white transition">
+            Muat Ulang
+          </button>
+          <button type="button" onclick="exportReportCsv()"
+            class="px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 transition whitespace-nowrap">
+            Export CSV
+          </button>
+        </div>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+        <div class="bg-slate-50/80 border border-slate-200/70 rounded-xl p-4">
+          <p class="text-[11px] font-medium text-slate-500">Pemasukan Masuk</p>
+          <p id="rep-revenue" class="text-lg font-bold text-emerald-700 tabular-nums mt-1">Rp 0</p>
+        </div>
+        <div class="bg-slate-50/80 border border-slate-200/70 rounded-xl p-4">
+          <p class="text-[11px] font-medium text-slate-500">Total Tagihan</p>
+          <p id="rep-billed" class="text-lg font-bold text-slate-900 tabular-nums mt-1">Rp 0</p>
+        </div>
+        <div class="bg-slate-50/80 border border-slate-200/70 rounded-xl p-4">
+          <p class="text-[11px] font-medium text-slate-500">Sisa / Piutang</p>
+          <p id="rep-remaining" class="text-lg font-bold text-rose-700 tabular-nums mt-1">Rp 0</p>
+        </div>
+        <div class="bg-slate-50/80 border border-slate-200/70 rounded-xl p-4">
+          <p class="text-[11px] font-medium text-slate-500">Transaksi / Berat</p>
+          <p id="rep-orders" class="text-lg font-bold text-slate-900 tabular-nums mt-1">0 · 0 Kg</p>
+          <p id="rep-paid-split" class="text-[10px] text-slate-500 mt-0.5 tabular-nums">0 lunas · 0 belum</p>
+        </div>
+      </div>
+
+      <!-- Breakdown Status & Metode Pembayaran -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
+        <div class="border border-slate-200/70 rounded-xl p-4">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">Status Cucian</h3>
+          <div id="rep-status-list" class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs"></div>
+        </div>
+        <div class="border border-slate-200/70 rounded-xl p-4">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">Pemasukan per Metode Bayar</h3>
+          <div id="rep-payment-list" class="space-y-1.5 text-xs"></div>
+        </div>
+      </div>
+
+      <!-- Performa Per Cabang -->
+      <div>
+        <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">Performa Cabang</h3>
+        <div class="overflow-x-auto rounded-xl border border-slate-100">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-50/90 border-b border-slate-200/70 text-[11px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">
+                <th class="py-2.5 px-4">Cabang</th>
+                <th class="py-2.5 px-4">Transaksi</th>
+                <th class="py-2.5 px-4">Total Berat</th>
+                <th class="py-2.5 px-4">Pemasukan</th>
+                <th class="py-2.5 px-4">Piutang</th>
+              </tr>
+            </thead>
+            <tbody id="rep-branch-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SECTION 5: KELOLA AKUN PENGGUNA ==================== -->
+  <section id="section-akun" class="hidden max-w-5xl mx-auto px-4 py-6">
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-6">
+      <div class="pb-4 mb-5 border-b border-slate-100">
+        <h2 class="text-base font-semibold text-slate-900">Kelola Akun Pengguna</h2>
+        <p id="user-mgmt-subtitle" class="text-xs text-slate-500 mt-0.5">Tambahkan akun sesuai hak akses Anda</p>
+      </div>
+
+      <form id="create-user-form" class="mb-5 bg-slate-50/80 p-4 rounded-xl border border-slate-200/70 space-y-3 text-sm">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <input type="text" id="newUserFullName" required placeholder="Nama lengkap"
+            class="border border-slate-200 rounded-lg px-3 py-2 bg-white text-slate-900 focus:outline-none focus:border-slate-400">
+          <input type="email" id="newUserEmail" required placeholder="Email login"
+            class="border border-slate-200 rounded-lg px-3 py-2 bg-white text-slate-900 focus:outline-none focus:border-slate-400">
+          <input type="tel" id="newUserPhone" placeholder="No. WhatsApp (penting utk Admin)"
+            class="border border-slate-200 rounded-lg px-3 py-2 bg-white text-slate-900 tabular-nums focus:outline-none focus:border-slate-400">
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-[1fr_180px_1fr_auto] gap-3">
+          <input type="password" id="newUserPassword" required minlength="8" placeholder="Password awal (min. 8 karakter)"
+            class="border border-slate-200 rounded-lg px-3 py-2 bg-white text-slate-900 focus:outline-none focus:border-slate-400">
+          <select id="newUserRole" onchange="syncCreateUserFields()"
+            class="border border-slate-200 rounded-lg px-3 py-2 bg-white text-slate-900 focus:outline-none focus:border-slate-400"></select>
+          <select id="newUserTarget"
+            class="border border-slate-200 rounded-lg px-3 py-2 bg-white text-slate-900 focus:outline-none focus:border-slate-400"></select>
+          <button type="submit" class="bg-slate-900 hover:bg-slate-800 text-white font-medium py-2 px-4 rounded-lg text-sm whitespace-nowrap transition">
+            + Tambah Akun
+          </button>
+        </div>
+      </form>
+
+      <div class="overflow-x-auto rounded-xl border border-slate-100">
+        <table class="w-full text-left border-collapse text-sm">
+          <thead>
+            <tr class="bg-slate-50/90 border-b border-slate-200/70 text-[11px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">
+              <th class="py-2.5 px-4">Nama &amp; Email</th>
+              <th class="py-2.5 px-4">WhatsApp</th>
+              <th class="py-2.5 px-4">Role</th>
+              <th class="py-2.5 px-4">Owner / Cabang</th>
+              <th class="py-2.5 px-4 text-center">Status</th>
+              <th class="py-2.5 px-4 text-center">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="users-table-body" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SECTION 6: CABANG & OWNER (KUOTA + LOGO) ==================== -->
+  <section id="section-cabang" class="hidden max-w-5xl mx-auto px-4 py-6 space-y-5">
+    <!-- Panel Owner & Kuota Cabang -->
+    <div id="owner-quota-card" class="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-6">
+      <div class="pb-4 mb-4 border-b border-slate-100 flex flex-wrap justify-between items-center gap-2">
+        <div>
+          <h2 class="text-base font-semibold text-slate-900">Owner &amp; Kuota Cabang</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Batas maksimal cabang yang diizinkan Developer</p>
+        </div>
+      </div>
+
+      <form id="create-owner-form" class="hidden mb-4 grid grid-cols-1 sm:grid-cols-[1fr_180px_auto] gap-3 bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/70">
+        <input type="text" id="newOwnerName" required placeholder="Nama Owner / Usaha (misal: Berkah Laundry Group)"
+          class="border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white text-slate-900 focus:outline-none focus:border-slate-400">
+        <input type="number" id="newOwnerMaxBranches" required min="1" value="1" placeholder="Kuota Cabang"
+          class="border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white text-slate-900 tabular-nums focus:outline-none focus:border-slate-400">
+        <button type="submit" class="bg-slate-900 hover:bg-slate-800 text-white font-medium py-2 px-4 rounded-lg text-sm whitespace-nowrap transition">
+          + Tambah Owner
+        </button>
+      </form>
+
+      <div id="owners-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+    </div>
+
+    <!-- Panel Tambah & Kelola Cabang -->
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-6">
+      <div class="pb-4 mb-4 border-b border-slate-100">
+        <h2 class="text-base font-semibold text-slate-900">Kelola Cabang &amp; Logo</h2>
+        <p class="text-xs text-slate-500 mt-0.5">Setiap cabang dapat memakai nama, alamat, dan logo usaha laundry berbeda</p>
+      </div>
+
+      <form id="create-branch-form" class="mb-5 bg-slate-50/80 p-4 rounded-xl border border-slate-200/70 space-y-3 text-sm">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <input type="text" id="newBranchName" required placeholder="Nama cabang / brand laundry"
+            class="border border-slate-200 rounded-lg px-3 py-2 bg-white text-slate-900 focus:outline-none focus:border-slate-400">
+          <input type="tel" id="newBranchPhone" required placeholder="No. WA / Telp cabang"
+            class="border border-slate-200 rounded-lg px-3 py-2 bg-white text-slate-900 tabular-nums focus:outline-none focus:border-slate-400">
+          <select id="newBranchOwnerId" class="hidden border border-slate-200 rounded-lg px-3 py-2 bg-white text-slate-900 focus:outline-none focus:border-slate-400"></select>
+        </div>
+        <input type="text" id="newBranchAddress" required placeholder="Alamat lengkap cabang"
+          class="w-full border border-slate-200 rounded-lg px-3 py-2 bg-white text-slate-900 focus:outline-none focus:border-slate-400">
+        <input type="text" id="newBranchNotes" placeholder="Catatan nota (opsional)"
+          class="w-full border border-slate-200 rounded-lg px-3 py-2 bg-white text-slate-900 focus:outline-none focus:border-slate-400">
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div class="flex items-center gap-3">
+            <label for="newBranchLogoFile"
+              class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer transition whitespace-nowrap">
+              Upload Logo Cabang (opsional)
+            </label>
+            <input type="file" id="newBranchLogoFile" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden"
+              onchange="handleBranchLogoSelect(event, 'new')">
+            <span id="newBranchLogoStatus" class="text-[11px] text-slate-500">PNG / JPG / WebP</span>
+            <img id="newBranchLogoPreview" src="" alt="Preview Logo" class="hidden w-9 h-9 rounded-lg border border-slate-200 object-contain bg-white p-0.5">
+          </div>
+          <button type="submit" class="bg-slate-900 hover:bg-slate-800 text-white font-medium py-2 px-4 rounded-lg text-sm whitespace-nowrap transition">
+            + Buat Cabang Baru
+          </button>
+        </div>
+      </form>
+
+      <div id="branches-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+    </div>
+  </section>
+
+  <!-- ==================== MODAL EDIT CABANG & LOGO ==================== -->
+  <div id="branchEditModal" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xl max-w-md w-full p-6">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-3.5 mb-4">
+        <h3 class="text-base font-semibold text-slate-900">Edit Cabang &amp; Logo</h3>
+        <button onclick="closeBranchEditModal()" class="w-7 h-7 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-lg leading-none">&times;</button>
+      </div>
+      <form id="edit-branch-form" class="space-y-3 text-sm">
+        <input type="hidden" id="editBranchId">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Nama Cabang</label>
+          <input type="text" id="editBranchName" required class="w-full border border-slate-200 rounded-lg px-3 py-2">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">No. WA / Telp</label>
+          <input type="tel" id="editBranchPhone" required class="w-full border border-slate-200 rounded-lg px-3 py-2 tabular-nums">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Alamat</label>
+          <input type="text" id="editBranchAddress" required class="w-full border border-slate-200 rounded-lg px-3 py-2">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Catatan Nota</label>
+          <textarea id="editBranchNotes" rows="2" class="w-full border border-slate-200 rounded-lg px-3 py-2 text-xs"></textarea>
+        </div>
+        <div id="editBranchDevFields" class="hidden space-y-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Owner</label>
+            <select id="editBranchOwnerId" class="w-full border border-slate-200 rounded-lg px-3 py-2 bg-white text-slate-900"></select>
+          </div>
+          <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+            <input type="checkbox" id="editBranchIsActive" class="rounded border-slate-300">
+            Cabang Aktif
+          </label>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Logo Cabang</label>
+          <div class="flex items-center gap-3 p-2.5 rounded-xl bg-slate-50 border border-dashed border-slate-200">
+            <img id="editBranchLogoPreview" src="" alt="Logo" class="hidden w-12 h-12 rounded-lg border border-slate-200 object-contain bg-white p-0.5">
+            <div class="flex-1 space-y-1">
+              <label for="editBranchLogoFile" class="inline-flex px-3 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer">
+                Pilih / Ganti Logo
+              </label>
+              <input type="file" id="editBranchLogoFile" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden"
+                onchange="handleBranchLogoSelect(event, 'edit')">
+              <button type="button" onclick="clearBranchLogo('edit')" class="ml-2 text-[11px] font-medium text-rose-600 hover:underline">Hapus</button>
+              <p id="editBranchLogoStatus" class="text-[11px] text-slate-500">PNG / JPG / WebP</p>
+            </div>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" onclick="closeBranchEditModal()" class="px-4 py-2 rounded-lg text-sm font-medium bg-white border border-slate-200">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-lg text-sm font-medium bg-slate-900 hover:bg-slate-800 text-white">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL EDIT AKUN PENGGUNA (KHUSUS DEVELOPER) ==================== -->
+  <div id="userEditModal" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xl max-w-md w-full p-6">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-3.5 mb-4">
+        <h3 class="text-base font-semibold text-slate-900">Edit Akun Pengguna</h3>
+        <button onclick="closeUserEditModal()" class="w-7 h-7 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-lg leading-none">&times;</button>
+      </div>
+      <form id="edit-user-form" class="space-y-3 text-sm">
+        <input type="hidden" id="editUserId">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Nama Lengkap</label>
+          <input type="text" id="editUserFullName" required class="w-full border border-slate-200 rounded-lg px-3 py-2">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Email Login</label>
+          <input type="email" id="editUserEmail" required class="w-full border border-slate-200 rounded-lg px-3 py-2">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">No. WhatsApp</label>
+          <input type="tel" id="editUserPhone" class="w-full border border-slate-200 rounded-lg px-3 py-2 tabular-nums">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Role</label>
+            <select id="editUserRole" onchange="syncEditUserTarget()" class="w-full border border-slate-200 rounded-lg px-3 py-2 bg-white">
+              <option value="DEVELOPER">Developer</option>
+              <option value="OWNER">Owner</option>
+              <option value="ADMIN_CABANG">Admin Cabang</option>
+              <option value="KASIR">Kasir</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Owner / Cabang</label>
+            <select id="editUserTarget" class="w-full border border-slate-200 rounded-lg px-3 py-2 bg-white"></select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Password Baru <span class="text-slate-400 font-normal">(kosongkan jika tidak diubah)</span></label>
+          <input type="password" id="editUserPassword" minlength="8" placeholder="Min. 8 karakter" class="w-full border border-slate-200 rounded-lg px-3 py-2">
+        </div>
+        <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer pt-1">
+          <input type="checkbox" id="editUserIsActive" class="rounded border-slate-300">
+          Akun Aktif
+        </label>
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" onclick="closeUserEditModal()" class="px-4 py-2 rounded-lg text-sm font-medium bg-white border border-slate-200">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-lg text-sm font-medium bg-slate-900 hover:bg-slate-800 text-white">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- ==================== MODAL EDIT DATA TRANSAKSI CUCIAN ==================== -->
   <div id="editModal" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] flex items-center justify-center p-4 z-50">
     <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xl max-w-lg w-full p-6 max-h-[92vh] overflow-y-auto">
@@ -497,14 +815,17 @@
       document.getElementById('user-display-name').innerText = currentUser.fullName || currentUser.email;
       document.getElementById('user-role-badge').innerText = ROLE_LABELS[currentUser.role] || currentUser.role;
 
-      if (!canManageMaster()) {
-        document.getElementById('tab-btn-layanan').classList.add('hidden');
-        document.getElementById('tab-btn-pembayaran').classList.add('hidden');
-        switchTab('kasir');
-      } else {
-        document.getElementById('tab-btn-layanan').classList.remove('hidden');
-        document.getElementById('tab-btn-pembayaran').classList.remove('hidden');
-      }
+      const role = currentUser.role;
+      const showMaster = ['DEVELOPER', 'OWNER', 'ADMIN_CABANG'].includes(role);
+      const showBranches = ['DEVELOPER', 'OWNER'].includes(role);
+
+      document.getElementById('tab-btn-layanan').classList.toggle('hidden', !showMaster);
+      document.getElementById('tab-btn-pembayaran').classList.toggle('hidden', !showMaster);
+      document.getElementById('tab-btn-laporan').classList.toggle('hidden', !showMaster);
+      document.getElementById('tab-btn-akun').classList.toggle('hidden', !showMaster);
+      document.getElementById('tab-btn-cabang').classList.toggle('hidden', !showBranches);
+
+      if (!showMaster) switchTab('kasir');
 
       const switcher = document.getElementById('branch-switcher');
       const subtitle = document.getElementById('brand-subtitle');
@@ -518,6 +839,16 @@
         switcher.classList.add('hidden');
         subtitle.classList.remove('hidden');
         subtitle.innerText = accessibleTenants[0]?.storeCode ? `Kode: ${accessibleTenants[0].storeCode}` : 'Kasir & Pelacakan';
+      }
+
+      // Default tanggal laporan ke hari ini (WIB)
+      const dateInput = document.getElementById('report-date');
+      if (dateInput && !dateInput.value) {
+        const wib = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Jakarta' }));
+        const y = wib.getFullYear();
+        const m = String(wib.getMonth() + 1).padStart(2, '0');
+        const d = String(wib.getDate()).padStart(2, '0');
+        dateInput.value = `${y}-${m}-${d}`;
       }
 
       applyBranchBranding(accessibleTenants.find(t => t.id === activeTenantId) || accessibleTenants[0]);
@@ -582,17 +913,669 @@
 
     // ================= NAVIGASI TAB =================
     function switchTab(tab) {
-      ['kasir', 'layanan', 'pembayaran'].forEach(t => {
-        document.getElementById(`section-${t}`).classList.add('hidden');
+      ['kasir', 'layanan', 'pembayaran', 'laporan', 'akun', 'cabang'].forEach(t => {
+        const sec = document.getElementById(`section-${t}`);
         const btn = document.getElementById(`tab-btn-${t}`);
-        btn.classList.remove('bg-white', 'text-slate-900', 'shadow-sm', 'ring-1', 'ring-slate-200/70');
-        btn.classList.add('text-slate-600', 'hover:text-slate-900');
+        if (sec) sec.classList.add('hidden');
+        if (btn) {
+          btn.classList.remove('bg-white', 'text-slate-900', 'shadow-sm', 'ring-1', 'ring-slate-200/70');
+          btn.classList.add('text-slate-600', 'hover:text-slate-900');
+        }
       });
       document.getElementById(`section-${tab}`).classList.remove('hidden');
       const activeBtn = document.getElementById(`tab-btn-${tab}`);
       activeBtn.classList.add('bg-white', 'text-slate-900', 'shadow-sm', 'ring-1', 'ring-slate-200/70');
       activeBtn.classList.remove('text-slate-600', 'hover:text-slate-900');
+
+      if (tab === 'laporan') loadReport();
+      if (tab === 'akun') loadUsersTab();
+      if (tab === 'cabang') loadBranchesTab();
     }
+
+    // ================= LAPORAN KEUANGAN =================
+    let reportPeriod = 'daily';
+    let lastReportData = null;
+    const REPORT_STATUS_LABELS = {
+      QUEUED: 'Antrian Cuci',
+      WASHING: 'Sedang Dicuci',
+      IRONING: 'Disetrika',
+      READY: 'Selesai',
+      PICKED_UP: 'Diambil',
+    };
+
+    function setReportPeriod(period) {
+      reportPeriod = period;
+      ['daily', 'weekly', 'monthly'].forEach(p => {
+        const btn = document.getElementById(`rep-btn-${p}`);
+        if (p === period) {
+          btn.classList.add('bg-white', 'text-slate-900', 'shadow-sm');
+          btn.classList.remove('text-slate-600');
+        } else {
+          btn.classList.remove('bg-white', 'text-slate-900', 'shadow-sm');
+          btn.classList.add('text-slate-600');
+        }
+      });
+      loadReport();
+    }
+
+    async function loadReport() {
+      if (!currentUser || !canManageMaster()) return;
+      const dateVal = document.getElementById('report-date').value;
+      const branchSel = document.getElementById('report-branch');
+      if (['DEVELOPER', 'OWNER'].includes(currentUser.role)) {
+        const curVal = branchSel.value || 'all';
+        branchSel.innerHTML = `<option value="all">Semua Cabang</option>` +
+          accessibleTenants.map(t => `<option value="${escapeHtml(t.id)}" ${t.id === curVal ? 'selected' : ''}>${escapeHtml(t.name)}</option>`).join('');
+        branchSel.classList.remove('hidden');
+      } else {
+        branchSel.classList.add('hidden');
+      }
+
+      const tenantParam = ['DEVELOPER', 'OWNER'].includes(currentUser.role) ? (branchSel.value || 'all') : activeTenantId;
+      const res = await apiFetch(`/api/reports/summary?period=${reportPeriod}&date=${encodeURIComponent(dateVal)}&tenantId=${encodeURIComponent(tenantParam)}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      lastReportData = data;
+
+      document.getElementById('rep-revenue').innerText = formatRp(data.totals.revenueReceived);
+      document.getElementById('rep-billed').innerText = formatRp(data.totals.totalBilled);
+      document.getElementById('rep-remaining').innerText = formatRp(data.totals.totalRemaining);
+      document.getElementById('rep-orders').innerText = `${data.totals.orderCount} · ${data.totals.totalWeightKg} Kg`;
+      document.getElementById('rep-paid-split').innerText = `${data.totals.paidCount} lunas · ${data.totals.unpaidCount} belum`;
+
+      document.getElementById('rep-status-list').innerHTML = Object.entries(REPORT_STATUS_LABELS).map(([k, label]) => `
+        <div class="bg-slate-50 border border-slate-100 rounded-lg px-3 py-2 flex justify-between items-center">
+          <span class="text-slate-600">${label}</span>
+          <span class="font-semibold text-slate-900 tabular-nums">${data.byStatus[k] || 0}</span>
+        </div>
+      `).join('');
+
+      const pmEntries = Object.entries(data.byPaymentMethod || {});
+      document.getElementById('rep-payment-list').innerHTML = pmEntries.length
+        ? pmEntries.map(([name, val]) => `
+            <div class="flex justify-between items-center bg-slate-50 border border-slate-100 rounded-lg px-3 py-1.5">
+              <span class="font-medium text-slate-700">${escapeHtml(name)}</span>
+              <span class="font-semibold text-slate-900 tabular-nums">${formatRp(val)}</span>
+            </div>
+          `).join('')
+        : '<p class="text-slate-400">Belum ada pembayaran masuk pada periode ini.</p>';
+
+      document.getElementById('rep-branch-body').innerHTML = (data.byBranch || []).map(b => `
+        <tr class="hover:bg-slate-50/70">
+          <td class="py-2.5 px-4">
+            <div class="font-semibold text-slate-900">${escapeHtml(b.name)}</div>
+            <div class="text-[10px] text-slate-400 font-mono">${escapeHtml(b.storeCode)} · ${escapeHtml(b.ownerName)}</div>
+          </td>
+          <td class="py-2.5 px-4 tabular-nums font-medium">${b.orderCount}</td>
+          <td class="py-2.5 px-4 tabular-nums">${b.totalWeightKg} Kg</td>
+          <td class="py-2.5 px-4 tabular-nums font-semibold text-emerald-700">${formatRp(b.revenueReceived)}</td>
+          <td class="py-2.5 px-4 tabular-nums font-medium text-rose-700">${formatRp(b.totalRemaining)}</td>
+        </tr>
+      `).join('');
+    }
+
+    function exportReportCsv() {
+      if (!lastReportData) {
+        alert('Muat laporan terlebih dahulu sebelum mengekspor CSV.');
+        return;
+      }
+      const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const lines = [
+        ['LAPORAN LAUNDRYPOS', lastReportData.period.toUpperCase(), lastReportData.date].map(esc).join(','),
+        '',
+        ['Ringkasan', 'Nilai'].map(esc).join(','),
+        ['Total Transaksi', lastReportData.totals.orderCount].map(esc).join(','),
+        ['Total Berat (Kg)', lastReportData.totals.totalWeightKg].map(esc).join(','),
+        ['Pemasukan Masuk (Rp)', lastReportData.totals.revenueReceived].map(esc).join(','),
+        ['Total Tagihan (Rp)', lastReportData.totals.totalBilled].map(esc).join(','),
+        ['Sisa / Piutang (Rp)', lastReportData.totals.totalRemaining].map(esc).join(','),
+        '',
+        ['Cabang', 'Kode', 'Owner', 'Transaksi', 'Berat (Kg)', 'Pemasukan (Rp)', 'Tagihan (Rp)', 'Piutang (Rp)'].map(esc).join(','),
+        ...(lastReportData.byBranch || []).map(b =>
+          [b.name, b.storeCode, b.ownerName, b.orderCount, b.totalWeightKg, b.revenueReceived, b.totalBilled, b.totalRemaining].map(esc).join(',')
+        ),
+        '',
+        ['Transaksi Terbaru', 'Pelanggan', 'Total Tagihan', 'Dibayar', 'Sisa', 'Metode', 'Status Bayar', 'Status Cucian', 'Tanggal'].map(esc).join(','),
+        ...(lastReportData.recentOrders || []).map(o =>
+          [o.invoiceNumber, o.customerName, o.totalAmount, o.amountPaid, o.remainingBalance, o.paymentMethod, o.paymentStatus, o.workStatus, new Date(o.receivedAt).toLocaleString('id-ID')].map(esc).join(',')
+        ),
+      ];
+
+      const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `laporan-laundry-${lastReportData.period}-${lastReportData.date}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    // ================= KELOLA AKUN PENGGUNA =================
+    let allOwnersCache = [];
+    let allUsersCache = [];
+
+    async function loadUsersTab() {
+      const role = currentUser.role;
+      const allowedRoles = role === 'DEVELOPER'
+        ? ['KASIR', 'ADMIN_CABANG', 'OWNER', 'DEVELOPER']
+        : (role === 'OWNER' ? ['KASIR', 'ADMIN_CABANG'] : ['KASIR']);
+
+      document.getElementById('newUserRole').innerHTML = allowedRoles.map(r =>
+        `<option value="${r}">${ROLE_LABELS[r]}</option>`
+      ).join('');
+
+      document.getElementById('user-mgmt-subtitle').innerText =
+        role === 'ADMIN_CABANG' ? 'Kelola akun Kasir khusus cabang Anda' :
+        role === 'OWNER' ? 'Kelola akun Admin Cabang & Kasir di semua cabang Anda' :
+        'Kelola semua akun Developer, Owner, Admin Cabang & Kasir';
+
+      const reqs = [apiFetch('/api/users')];
+      if (['DEVELOPER', 'OWNER'].includes(role)) reqs.push(apiFetch('/api/owners'));
+      const [resUsers, resOwners] = await Promise.all(reqs);
+      allUsersCache = await resUsers.json();
+      if (resOwners && resOwners.ok) allOwnersCache = await resOwners.json();
+
+      syncCreateUserFields();
+
+      document.getElementById('users-table-body').innerHTML = allUsersCache.length
+        ? allUsersCache.map(u => {
+            const canToggle = u.id !== currentUser.id && (
+              currentUser.role === 'DEVELOPER' ||
+              (currentUser.role === 'OWNER' && !['DEVELOPER', 'OWNER'].includes(u.role)) ||
+              (currentUser.role === 'ADMIN_CABANG' && u.role === 'KASIR')
+            );
+            const scopeText = u.role === 'DEVELOPER' ? 'Semua Cabang' :
+              u.role === 'OWNER' ? (u.owner?.name || '-') :
+              `${u.tenant?.name || '-'} (${u.tenant?.storeCode || '-'})`;
+            return `
+              <tr class="hover:bg-slate-50/70">
+                <td class="py-3 px-4">
+                  <div class="font-semibold text-slate-900">${escapeHtml(u.fullName)}</div>
+                  <div class="text-xs text-slate-500">${escapeHtml(u.email)}</div>
+                </td>
+                <td class="py-3 px-4 font-mono text-xs text-slate-600 whitespace-nowrap">${escapeHtml(u.phone || '-')}</td>
+                <td class="py-3 px-4 whitespace-nowrap">
+                  <span class="inline-flex px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700">${ROLE_LABELS[u.role] || u.role}</span>
+                </td>
+                <td class="py-3 px-4 text-xs text-slate-600">${escapeHtml(scopeText)}</td>
+                <td class="py-3 px-4 text-center whitespace-nowrap">
+                  <span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-medium ring-1 ring-inset ${u.isActive ? 'bg-emerald-50 text-emerald-700 ring-emerald-200/70' : 'bg-rose-50 text-rose-700 ring-rose-200/70'}">
+                    ${u.isActive ? 'Aktif' : 'Nonaktif'}
+                  </span>
+                </td>
+                <td class="py-3 px-4 text-center whitespace-nowrap">
+                  ${currentUser.role === 'DEVELOPER' ? `
+                    <div class="inline-flex gap-1.5">
+                      <button onclick="openUserEditModal('${u.id}')" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-2.5 py-1 rounded-lg text-xs font-medium">Edit</button>
+                      ${u.id !== currentUser.id ? `
+                        <button onclick="deleteUser('${u.id}')" class="bg-white border border-slate-200 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 text-slate-500 px-2.5 py-1 rounded-lg text-xs font-medium">Hapus</button>
+                      ` : ''}
+                    </div>
+                  ` : (canToggle ? `
+                    <div class="inline-flex gap-1.5">
+                      <button onclick="editUserPhone('${u.id}')" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-2.5 py-1 rounded-lg text-xs font-medium">Ubah WA</button>
+                      <button onclick="toggleUserActive('${u.id}', ${!u.isActive})" class="bg-white border border-slate-200 hover:bg-slate-50 ${u.isActive ? 'text-rose-600' : 'text-emerald-700'} px-2.5 py-1 rounded-lg text-xs font-medium">
+                        ${u.isActive ? 'Nonaktifkan' : 'Aktifkan'}
+                      </button>
+                    </div>
+                  ` : '<span class="text-[11px] text-slate-400">-</span>')}
+                </td>
+              </tr>
+            `;
+          }).join('')
+        : '<tr><td colspan="6" class="text-center py-8 text-sm text-slate-400">Belum ada akun pengguna.</td></tr>';
+    }
+
+    function syncCreateUserFields() {
+      const selectedRole = document.getElementById('newUserRole').value;
+      const targetSel = document.getElementById('newUserTarget');
+      if (selectedRole === 'DEVELOPER') {
+        targetSel.innerHTML = `<option value="">Akses Semua Cabang</option>`;
+        targetSel.disabled = true;
+      } else if (selectedRole === 'OWNER') {
+        targetSel.disabled = false;
+        targetSel.innerHTML = allOwnersCache.map(o =>
+          `<option value="${escapeHtml(o.id)}">${escapeHtml(o.name)}</option>`
+        ).join('');
+      } else {
+        targetSel.disabled = currentUser.role === 'ADMIN_CABANG';
+        const list = currentUser.role === 'ADMIN_CABANG'
+          ? accessibleTenants.filter(t => t.id === currentUser.tenantId)
+          : accessibleTenants;
+        targetSel.innerHTML = list.map(t =>
+          `<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)} (${escapeHtml(t.storeCode)})</option>`
+        ).join('');
+      }
+    }
+
+    document.getElementById('create-user-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const role = document.getElementById('newUserRole').value;
+      const targetVal = document.getElementById('newUserTarget').value;
+      const payload = {
+        fullName: document.getElementById('newUserFullName').value,
+        email: document.getElementById('newUserEmail').value,
+        phone: document.getElementById('newUserPhone').value,
+        password: document.getElementById('newUserPassword').value,
+        role,
+        ownerId: role === 'OWNER' ? targetVal : undefined,
+        tenantId: ['ADMIN_CABANG', 'KASIR'].includes(role) ? targetVal : undefined,
+      };
+      const res = await apiFetch('/api/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(data.error || 'Gagal menambah akun.');
+        return;
+      }
+      alert(`Akun ${data.email} (${ROLE_LABELS[data.role]}) berhasil dibuat!`);
+      e.target.reset();
+      loadUsersTab();
+    });
+
+    async function editUserPhone(id) {
+      const u = allUsersCache.find(x => x.id === id);
+      if (!u) return;
+      const phone = prompt(`Ubah nomor WhatsApp untuk ${u.fullName}:`, u.phone || '');
+      if (phone === null) return;
+      const res = await apiFetch(`/api/users/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone }),
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        alert(d.error || 'Gagal memperbarui nomor WA.');
+        return;
+      }
+      loadUsersTab();
+      loadAdminContacts();
+    }
+
+    async function toggleUserActive(id, isActive) {
+      const res = await apiFetch(`/api/users/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isActive }),
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        alert(d.error || 'Gagal mengubah status akun.');
+        return;
+      }
+      loadUsersTab();
+    }
+
+    function syncEditUserTarget(selectedId = '') {
+      const role = document.getElementById('editUserRole').value;
+      const sel = document.getElementById('editUserTarget');
+      if (role === 'DEVELOPER') {
+        sel.innerHTML = `<option value="">Semua Cabang</option>`;
+        sel.disabled = true;
+      } else if (role === 'OWNER') {
+        sel.disabled = false;
+        sel.innerHTML = allOwnersCache.map(o =>
+          `<option value="${escapeHtml(o.id)}" ${o.id === selectedId ? 'selected' : ''}>${escapeHtml(o.name)}</option>`
+        ).join('');
+      } else {
+        sel.disabled = false;
+        sel.innerHTML = accessibleTenants.map(t =>
+          `<option value="${escapeHtml(t.id)}" ${t.id === selectedId ? 'selected' : ''}>${escapeHtml(t.name)} (${escapeHtml(t.storeCode)})</option>`
+        ).join('');
+      }
+    }
+
+    function openUserEditModal(id) {
+      const u = allUsersCache.find(x => x.id === id);
+      if (!u) return;
+      document.getElementById('editUserId').value = u.id;
+      document.getElementById('editUserFullName').value = u.fullName;
+      document.getElementById('editUserEmail').value = u.email;
+      document.getElementById('editUserPhone').value = u.phone || '';
+      document.getElementById('editUserRole').value = u.role;
+      document.getElementById('editUserPassword').value = '';
+      document.getElementById('editUserIsActive').checked = Boolean(u.isActive);
+      document.getElementById('editUserIsActive').disabled = u.id === currentUser.id;
+      document.getElementById('editUserRole').disabled = u.id === currentUser.id;
+      syncEditUserTarget(u.role === 'OWNER' ? u.ownerId : u.tenantId);
+      document.getElementById('userEditModal').classList.remove('hidden');
+    }
+
+    function closeUserEditModal() {
+      document.getElementById('userEditModal').classList.add('hidden');
+    }
+
+    document.getElementById('edit-user-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('editUserId').value;
+      const role = document.getElementById('editUserRole').value;
+      const targetVal = document.getElementById('editUserTarget').value;
+      const newPassword = document.getElementById('editUserPassword').value;
+
+      const payload = {
+        fullName: document.getElementById('editUserFullName').value.trim(),
+        email: document.getElementById('editUserEmail').value.trim(),
+        phone: document.getElementById('editUserPhone').value.trim(),
+        role,
+        ownerId: role === 'OWNER' ? targetVal : undefined,
+        tenantId: ['ADMIN_CABANG', 'KASIR'].includes(role) ? targetVal : undefined,
+        isActive: document.getElementById('editUserIsActive').checked,
+      };
+      if (newPassword) payload.newPassword = newPassword;
+
+      const res = await apiFetch(`/api/users/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(data.error || 'Gagal menyimpan perubahan akun.');
+        return;
+      }
+      closeUserEditModal();
+      loadUsersTab();
+      loadAdminContacts();
+    });
+
+    async function deleteUser(id) {
+      const u = allUsersCache.find(x => x.id === id);
+      if (!u) return;
+      if (!confirm(`Yakin ingin MENGHAPUS PERMANEN akun ${u.fullName} (${u.email})?`)) return;
+      const res = await apiFetch(`/api/users/${id}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(data.error || 'Gagal menghapus akun.');
+        return;
+      }
+      loadUsersTab();
+      loadAdminContacts();
+    }
+
+    // ================= KELOLA CABANG, LOGO & OWNER KUOTA =================
+    let newBranchLogoData = '';
+    let editBranchLogoData = '';
+    let editBranchLogoChanged = false;
+
+    async function handleBranchLogoSelect(event, mode) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const statusEl = document.getElementById(`${mode}BranchLogoStatus`);
+      try {
+        statusEl.innerText = 'Memproses logo...';
+        const dataUrl = await compressImageFile(file, 480, 0.85);
+        if (mode === 'new') newBranchLogoData = dataUrl;
+        else {
+          editBranchLogoData = dataUrl;
+          editBranchLogoChanged = true;
+        }
+        const img = document.getElementById(`${mode}BranchLogoPreview`);
+        img.src = dataUrl;
+        img.classList.remove('hidden');
+        statusEl.innerText = 'Logo siap disimpan';
+      } catch (err) {
+        statusEl.innerText = err.message;
+        alert(err.message);
+      }
+    }
+
+    function clearBranchLogo(mode) {
+      if (mode === 'new') {
+        newBranchLogoData = '';
+        document.getElementById('newBranchLogoFile').value = '';
+        document.getElementById('newBranchLogoStatus').innerText = 'PNG / JPG / WebP';
+      } else {
+        editBranchLogoData = '';
+        editBranchLogoChanged = true;
+        document.getElementById('editBranchLogoFile').value = '';
+        document.getElementById('editBranchLogoStatus').innerText = 'Logo akan dihapus';
+      }
+      document.getElementById(`${mode}BranchLogoPreview`).classList.add('hidden');
+    }
+
+    async function loadBranchesTab() {
+      const isDev = currentUser.role === 'DEVELOPER';
+      document.getElementById('create-owner-form').classList.toggle('hidden', !isDev);
+      document.getElementById('newBranchOwnerId').classList.toggle('hidden', !isDev);
+
+      const [resOwners, resTenants] = await Promise.all([
+        apiFetch('/api/owners'),
+        apiFetch('/api/tenants'),
+      ]);
+      allOwnersCache = await resOwners.json();
+      accessibleTenants = await resTenants.json();
+      applyRoleUI();
+
+      if (isDev) {
+        document.getElementById('newBranchOwnerId').innerHTML = allOwnersCache.map(o =>
+          `<option value="${escapeHtml(o.id)}">${escapeHtml(o.name)} (${o._count.tenants}/${o.maxBranches})</option>`
+        ).join('');
+      }
+
+      document.getElementById('owners-list').innerHTML = allOwnersCache.map(o => {
+        const used = o._count?.tenants || 0;
+        const full = used >= o.maxBranches;
+        return `
+          <div class="border border-slate-200/80 rounded-xl p-4 bg-slate-50/60 flex justify-between items-start gap-2">
+            <div>
+              <div class="font-semibold text-sm text-slate-900">${escapeHtml(o.name)}</div>
+              <div class="mt-1 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium ring-1 ring-inset ${full ? 'bg-rose-50 text-rose-700 ring-rose-200/70' : 'bg-emerald-50 text-emerald-700 ring-emerald-200/70'}">
+                Kuota Cabang: ${used} / ${o.maxBranches}
+              </div>
+              <div class="text-[11px] text-slate-500 mt-1">${o._count?.users || 0} akun pengguna</div>
+            </div>
+            ${isDev ? `
+              <div class="flex flex-col gap-1 shrink-0">
+                <button onclick="updateOwnerQuota('${o.id}', ${o.maxBranches}, '${escapeHtml(o.name)}')"
+                  class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 whitespace-nowrap">
+                  Ubah Kuota
+                </button>
+                <button onclick="deleteOwner('${o.id}', '${escapeHtml(o.name)}')"
+                  class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 text-[11px] font-medium text-slate-500 whitespace-nowrap">
+                  Hapus
+                </button>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('branches-grid').innerHTML = accessibleTenants.map(t => `
+        <div class="border border-slate-200/80 rounded-xl p-4 flex gap-3.5 items-start bg-white">
+          ${t.logoUrl
+            ? `<img src="${escapeHtml(t.logoUrl)}" alt="Logo" class="w-12 h-12 rounded-xl object-contain border border-slate-200 bg-white p-0.5 shrink-0">`
+            : `<div class="w-12 h-12 rounded-xl bg-slate-900 text-white flex items-center justify-center text-xs font-bold shrink-0">${escapeHtml(t.storeCode.slice(0, 2))}</div>`}
+          <div class="flex-1 min-w-0">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <div class="font-semibold text-sm text-slate-900 truncate">${escapeHtml(t.name)}</div>
+                  ${t.isActive === false ? '<span class="px-1.5 py-0.5 text-[10px] font-medium rounded bg-rose-50 text-rose-700">Nonaktif</span>' : ''}
+                </div>
+                <div class="text-[11px] font-mono text-slate-500">${escapeHtml(t.storeCode)} · ${escapeHtml(t.owner?.name || '-')}</div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button onclick="openBranchEditModal('${t.id}')"
+                  class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700">
+                  Edit
+                </button>
+                ${isDev ? `
+                  <button onclick="deleteBranch('${t.id}', '${escapeHtml(t.name)}')"
+                    class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 text-[11px] font-medium text-slate-500">
+                    Hapus
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+            <p class="text-xs text-slate-500 mt-1.5 leading-snug">${escapeHtml(t.address)}</p>
+            <p class="text-[11px] font-mono text-slate-600 mt-1">WA: ${escapeHtml(t.phone)}</p>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('create-owner-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const res = await apiFetch('/api/owners', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: document.getElementById('newOwnerName').value,
+          maxBranches: document.getElementById('newOwnerMaxBranches').value,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(data.error || 'Gagal menambah owner.');
+        return;
+      }
+      e.target.reset();
+      loadBranchesTab();
+    });
+
+    async function updateOwnerQuota(id, oldQuota, ownerName) {
+      const val = prompt(`Batas maksimal cabang untuk ${ownerName}:`, oldQuota);
+      if (val === null) return;
+      const res = await apiFetch(`/api/owners/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ maxBranches: parseInt(val, 10) }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(data.error || 'Gagal mengubah kuota.');
+        return;
+      }
+      loadBranchesTab();
+    }
+
+    document.getElementById('create-branch-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        name: document.getElementById('newBranchName').value,
+        phone: document.getElementById('newBranchPhone').value,
+        address: document.getElementById('newBranchAddress').value,
+        receiptNotes: document.getElementById('newBranchNotes').value || undefined,
+        logoUrl: newBranchLogoData || null,
+        ownerId: currentUser.role === 'DEVELOPER' ? document.getElementById('newBranchOwnerId').value : undefined,
+      };
+      const res = await apiFetch('/api/tenants', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(data.error || 'Gagal membuat cabang baru.');
+        return;
+      }
+      alert(`Cabang "${data.name}" (${data.storeCode}) berhasil dibuat!`);
+      e.target.reset();
+      clearBranchLogo('new');
+      loadBranchesTab();
+    });
+
+    async function deleteOwner(id, ownerName) {
+      if (!confirm(`Hapus owner "${ownerName}"?`)) return;
+      const res = await apiFetch(`/api/owners/${id}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(data.error || 'Gagal menghapus owner.');
+        return;
+      }
+      loadBranchesTab();
+    }
+
+    async function deleteBranch(id, branchName) {
+      if (!confirm(`Yakin ingin menghapus cabang "${branchName}"?`)) return;
+      let res = await apiFetch(`/api/tenants/${id}`, { method: 'DELETE' });
+      let data = await res.json().catch(() => ({}));
+      if (res.status === 409 && data.code === 'TENANT_NOT_EMPTY') {
+        const forceConfirm = confirm(
+          `${data.error}\n\nJika dilanjutkan, SEMUA transaksi, layanan, & metode pembayaran di cabang ini akan DIHAPUS PERMANEN (akun terkait akan dilepas dari cabang).\n\nLanjutkan hapus paksa?`
+        );
+        if (!forceConfirm) return;
+        res = await apiFetch(`/api/tenants/${id}?force=true`, { method: 'DELETE' });
+        data = await res.json().catch(() => ({}));
+      }
+      if (!res.ok) {
+        alert(data.error || 'Gagal menghapus cabang.');
+        return;
+      }
+      if (activeTenantId === id) activeTenantId = '';
+      loadBranchesTab();
+    }
+
+    function openBranchEditModal(id) {
+      const t = accessibleTenants.find(x => x.id === id);
+      if (!t) return;
+      document.getElementById('editBranchId').value = t.id;
+      document.getElementById('editBranchName').value = t.name;
+      document.getElementById('editBranchPhone').value = t.phone;
+      document.getElementById('editBranchAddress').value = t.address;
+      document.getElementById('editBranchNotes').value = t.receiptNotes || '';
+      document.getElementById('editBranchLogoFile').value = '';
+      editBranchLogoData = t.logoUrl || '';
+      editBranchLogoChanged = false;
+      const devFields = document.getElementById('editBranchDevFields');
+      if (currentUser.role === 'DEVELOPER') {
+        devFields.classList.remove('hidden');
+        document.getElementById('editBranchOwnerId').innerHTML = allOwnersCache.map(o =>
+          `<option value="${escapeHtml(o.id)}" ${o.id === t.ownerId ? 'selected' : ''}>${escapeHtml(o.name)}</option>`
+        ).join('');
+        document.getElementById('editBranchIsActive').checked = t.isActive !== false;
+      } else {
+        devFields.classList.add('hidden');
+      }
+      const preview = document.getElementById('editBranchLogoPreview');
+      if (t.logoUrl) {
+        preview.src = t.logoUrl;
+        preview.classList.remove('hidden');
+        document.getElementById('editBranchLogoStatus').innerText = 'Logo aktif';
+      } else {
+        preview.classList.add('hidden');
+        document.getElementById('editBranchLogoStatus').innerText = 'Belum ada logo';
+      }
+      document.getElementById('branchEditModal').classList.remove('hidden');
+    }
+
+    function closeBranchEditModal() {
+      document.getElementById('branchEditModal').classList.add('hidden');
+    }
+
+    document.getElementById('edit-branch-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('editBranchId').value;
+      const payload = {
+        name: document.getElementById('editBranchName').value,
+        phone: document.getElementById('editBranchPhone').value,
+        address: document.getElementById('editBranchAddress').value,
+        receiptNotes: document.getElementById('editBranchNotes').value,
+      };
+      if (editBranchLogoChanged) payload.logoUrl = editBranchLogoData || '';
+      if (currentUser.role === 'DEVELOPER') {
+        payload.ownerId = document.getElementById('editBranchOwnerId').value;
+        payload.isActive = document.getElementById('editBranchIsActive').checked;
+      }
+
+      const res = await apiFetch(`/api/tenants/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(data.error || 'Gagal menyimpan perubahan cabang.');
+        return;
+      }
+      closeBranchEditModal();
+      loadBranchesTab();
+    });
 
     // ================= KOMPRESI & UPLOAD GAMBAR QRIS =================
     function compressImageFile(file, maxSize = 720, quality = 0.85) {

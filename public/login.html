@@ -53,7 +53,12 @@
         </div>
 
         <div>
-          <label for="password" class="block text-xs font-medium text-slate-600 mb-1.5">Password</label>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="password" class="block text-xs font-medium text-slate-600">Password</label>
+            <button type="button" onclick="toggleForgotForm(true)" class="text-[11px] font-medium text-slate-500 hover:text-slate-900">
+              Lupa password?
+            </button>
+          </div>
           <div class="relative">
             <input type="password" id="password" required autocomplete="current-password" placeholder="Masukkan password"
               class="w-full border border-slate-200 rounded-lg pl-3 pr-16 py-2 text-slate-900 placeholder:text-slate-400 bg-white transition focus:outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-900/5">
@@ -71,6 +76,26 @@
           Masuk
         </button>
       </form>
+
+      <!-- Form Lupa Password -->
+      <form id="forgot-form" class="hidden space-y-4 text-sm">
+        <div>
+          <label for="forgot-email" class="block text-xs font-medium text-slate-600 mb-1.5">Email Terdaftar</label>
+          <input type="email" id="forgot-email" required autocomplete="email" placeholder="nama@domain.com"
+            class="w-full border border-slate-200 rounded-lg px-3 py-2 text-slate-900 placeholder:text-slate-400 bg-white transition focus:outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-900/5">
+          <p class="text-[11px] text-slate-500 mt-1.5 leading-relaxed">Kami akan mengirimkan tautan reset password ke email Anda.</p>
+        </div>
+        <div id="forgot-msg-box" class="hidden p-2.5 rounded-lg text-xs"></div>
+        <button type="submit" id="forgot-submit-btn"
+          class="w-full bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-sm font-medium py-2.5 rounded-xl shadow-sm transition">
+          Kirim Tautan Reset
+        </button>
+        <div class="text-center">
+          <button type="button" onclick="toggleForgotForm(false)" class="text-xs font-medium text-slate-500 hover:text-slate-800">
+            Kembali ke Login
+          </button>
+        </div>
+      </form>
     </section>
 
     <p class="text-center text-[11px] text-slate-400 mt-5 leading-relaxed">
@@ -80,6 +105,43 @@
   </main>
 
   <script>
+    function toggleForgotForm(show) {
+      document.getElementById('login-form').classList.toggle('hidden', show);
+      document.getElementById('forgot-form').classList.toggle('hidden', !show);
+      if (show) {
+        const curEmail = document.getElementById('email').value.trim();
+        if (curEmail) document.getElementById('forgot-email').value = curEmail;
+      }
+    }
+
+    document.getElementById('forgot-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const box = document.getElementById('forgot-msg-box');
+      const btn = document.getElementById('forgot-submit-btn');
+      box.className = 'hidden p-2.5 rounded-lg text-xs';
+      btn.disabled = true;
+      btn.innerText = 'Mengirim...';
+      try {
+        const res = await fetch('/api/auth/forgot-password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: document.getElementById('forgot-email').value.trim() }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Gagal mengirim permintaan.');
+        box.innerText = data.message;
+        box.classList.remove('hidden');
+        box.classList.add('bg-emerald-50', 'border', 'border-emerald-200/70', 'text-emerald-700');
+      } catch (err) {
+        box.innerText = err.message;
+        box.classList.remove('hidden');
+        box.classList.add('bg-rose-50', 'border', 'border-rose-200/70', 'text-rose-700');
+      } finally {
+        btn.disabled = false;
+        btn.innerText = 'Kirim Tautan Reset';
+      }
+    });
+
     function togglePassword() {
       const pw = document.getElementById('password');
       const btn = document.getElementById('toggle-pw-btn');

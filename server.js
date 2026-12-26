@@ -4,7 +4,7 @@ const cors = require('cors');
 const crypto = require('crypto');
 const path = require('path');
 const { PrismaClient } = require('@prisma/client');
-const { supabaseAuth, getAuthConfigStatus } = require('./lib/supabase');
+const { supabaseAuth, supabaseAdmin, getAuthConfigStatus } = require('./lib/supabase');
 
 const app = express();
 const prisma = new PrismaClient();
@@ -23,6 +23,10 @@ app.get('/', (req, res) => {
 
 app.get('/login.html', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'login.html'));
+});
+
+app.get('/reset-password.html', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'reset-password.html'));
 });
 
 app.get('/nota.html', (req, res) => {
@@ -388,6 +392,63 @@ app.post('/api/auth/logout', (req, res) => {
   res.json({ success: true });
 });
 
+app.post('/api/auth/forgot-password', async (req, res) => {
+  try {
+    if (!supabaseAuth) {
+      return res.status(503).json({ error: 'Konfigurasi Supabase Auth belum lengkap.' });
+    }
+    const email = String(req.body.email || '').trim().toLowerCase();
+    if (!email || !email.includes('@')) {
+      return res.status(400).json({ error: 'Masukkan alamat email yang valid.' });
+    }
+
+    const origin = `${req.headers['x-forwarded-proto'] || req.protocol}://${req.get('host')}`;
+    const redirectTo = `${origin}/reset-password.html`;
+
+    // Jangan bocorkan apakah email terdaftar atau tidak (anti user-enumeration)
+    await supabaseAuth.auth.resetPasswordForEmail(email, { redirectTo }).catch(() => {});
+    res.json({
+      success: true,
+      message: 'Jika email terdaftar, tautan reset password telah dikirim ke inbox Anda.',
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Gagal mengirim permintaan reset password.' });
+  }
+});
+
+app.post('/api/auth/reset-password', async (req, res) => {
+  try {
+    if (!supabaseAuth || !supabaseAdmin) {
+      return res.status(503).json({ error: 'Konfigurasi Supabase Auth admin belum lengkap di server.' });
+    }
+    const accessToken = String(req.body.accessToken || '').trim();
+    const newPassword = String(req.body.newPassword || '');
+    if (!accessToken) {
+      return res.status(400).json({ error: 'Token reset password tidak ditemukan atau sudah kedaluwarsa.' });
+    }
+    if (newPassword.length < 8) {
+      return res.status(400).json({ error: 'Password baru minimal 8 karakter.' });
+    }
+
+    const { data, error } = await supabaseAuth.auth.getUser(accessToken);
+    if (error || !data?.user) {
+      return res.status(401).json({ error: 'Tautan reset tidak valid atau sudah kedaluwarsa.' });
+    }
+
+    const { error: updErr } = await supabaseAdmin.auth.admin.updateUserById(data.user.id, {
+      password: newPassword,
+    });
+    if (updErr) {
+      return res.status(400).json({ error: updErr.message || 'Gagal memperbarui password.' });
+    }
+
+    clearAuthCookies(res);
+    res.json({ success: true, message: 'Password berhasil diperbarui. Silakan login kembali.' });
+  } catch (err) {
+    res.status(500).json({ error: 'Terjadi kesalahan saat mereset password.' });
+  }
+});
+
 app.get('/api/auth/me', requireAuth, async (req, res) => {
   try {
     const tenants = await getAccessibleTenants(req.authUser);
@@ -513,6 +574,588 @@ app.post('/api/tenants', requireAuth, requireRoles('DEVELOPER', 'OWNER'), async 
     res.status(201).json(created);
   } catch (err) {
     res.status(400).json({ error: err.message });
+  }
+});
+
+// UPDATE CABANG & LOGO (OWNER & DEVELOPER)
+app.put('/api/tenants/:id', requireAuth, requireRoles('DEVELOPER', 'OWNER'), async (req, res) => {
+  try {
+    const existing = await prisma.tenant.findUnique({ where: { id: req.params.id } });
+    if (!existing) return res.status(404).json({ error: 'Cabang tidak ditemukan.' });
+    if (!assertTenantAccess(req.authUser, existing)) {
+      return res.status(403).json({ error: 'Anda tidak memiliki akses ke cabang ini.' });
+    }
+
+    const { name, address, phone, receiptNotes, logoUrl, isActive, ownerId } = req.body;
+    const data = {};
+    if (name !== undefined && String(name).trim()) data.name = String(name).trim();
+    if (address !== undefined && String(address).trim()) data.address = String(address).trim();
+    if (phone !== undefined && String(phone).trim()) data.phone = String(phone).trim();
+    if (receiptNotes !== undefined) data.receiptNotes = String(receiptNotes).trim();
+    if (logoUrl !== undefined) data.logoUrl = normalizeImageValue(logoUrl, 'logo cabang');
+    if (typeof isActive === 'boolean') data.isActive = isActive;
+
+    // Hanya DEVELOPER yang boleh memindahkan cabang ke Owner lain
+    if (req.authUser.role === 'DEVELOPER' && ownerId !== undefined && String(ownerId).trim()) {
+      const targetOwner = await prisma.owner.findUnique({ where: { id: String(ownerId).trim() } });
+      if (!targetOwner) return res.status(404).json({ error: 'Owner tujuan tidak ditemukan.' });
+      data.ownerId = targetOwner.id;
+    }
+
+    const updated = await prisma.tenant.update({
+      where: { id: req.params.id },
+      data,
+      include: { owner: { select: { id: true, name: true, maxBranches: true } } },
+    });
+    res.json(updated);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// HAPUS CABANG (KHUSUS DEVELOPER)
+app.delete('/api/tenants/:id', requireAuth, requireRoles('DEVELOPER'), async (req, res) => {
+  try {
+    const force = req.query.force === 'true';
+    const tenant = await prisma.tenant.findUnique({
+      where: { id: req.params.id },
+      include: { _count: { select: { orders: true, users: true, services: true, paymentMethods: true } } },
+    });
+    if (!tenant) return res.status(404).json({ error: 'Cabang tidak ditemukan.' });
+
+    const { orders, users } = tenant._count;
+    if ((orders > 0 || users > 0) && !force) {
+      return res.status(409).json({
+        error: `Cabang "${tenant.name}" masih memiliki ${orders} transaksi dan ${users} akun pengguna.`,
+        code: 'TENANT_NOT_EMPTY',
+        counts: tenant._count,
+      });
+    }
+
+    await prisma.$transaction(async (tx) => {
+      if (force) {
+        await tx.order.deleteMany({ where: { tenantId: tenant.id } });
+        await tx.user.updateMany({ where: { tenantId: tenant.id }, data: { tenantId: null } });
+      }
+      await tx.service.deleteMany({ where: { tenantId: tenant.id } });
+      await tx.paymentMethod.deleteMany({ where: { tenantId: tenant.id } });
+      await tx.tenant.delete({ where: { id: tenant.id } });
+    });
+
+    res.json({ success: true, deletedId: tenant.id });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ================= MANAJEMEN OWNER & KUOTA CABANG (DEVELOPER & OWNER) =================
+app.get('/api/owners', requireAuth, requireRoles('DEVELOPER', 'OWNER'), async (req, res) => {
+  try {
+    const where = req.authUser.role === 'DEVELOPER' ? {} : { id: req.authUser.ownerId || '__none__' };
+    const owners = await prisma.owner.findMany({
+      where,
+      include: {
+        _count: { select: { tenants: true, users: true } },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+    res.json(owners);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/owners', requireAuth, requireRoles('DEVELOPER'), async (req, res) => {
+  try {
+    const name = String(req.body.name || '').trim();
+    const maxBranches = parseInt(req.body.maxBranches, 10);
+    if (!name || isNaN(maxBranches) || maxBranches < 1) {
+      return res.status(400).json({ error: 'Nama owner dan batas maksimal cabang (>= 1) wajib diisi.' });
+    }
+    const created = await prisma.owner.create({
+      data: { name, maxBranches },
+      include: { _count: { select: { tenants: true, users: true } } },
+    });
+    res.status(201).json(created);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.patch('/api/owners/:id', requireAuth, requireRoles('DEVELOPER'), async (req, res) => {
+  try {
+    const existing = await prisma.owner.findUnique({ where: { id: req.params.id } });
+    if (!existing) return res.status(404).json({ error: 'Owner tidak ditemukan.' });
+
+    const data = {};
+    if (req.body.name !== undefined && String(req.body.name).trim()) {
+      data.name = String(req.body.name).trim();
+    }
+    if (req.body.maxBranches !== undefined) {
+      const maxBranches = parseInt(req.body.maxBranches, 10);
+      if (isNaN(maxBranches) || maxBranches < 1) {
+        return res.status(400).json({ error: 'Batas maksimal cabang harus minimal 1.' });
+      }
+      data.maxBranches = maxBranches;
+    }
+
+    const updated = await prisma.owner.update({
+      where: { id: req.params.id },
+      data,
+      include: { _count: { select: { tenants: true, users: true } } },
+    });
+    res.json(updated);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// HAPUS OWNER (KHUSUS DEVELOPER — hanya jika tidak ada cabang/akun terkait)
+app.delete('/api/owners/:id', requireAuth, requireRoles('DEVELOPER'), async (req, res) => {
+  try {
+    const owner = await prisma.owner.findUnique({
+      where: { id: req.params.id },
+      include: { _count: { select: { tenants: true, users: true } } },
+    });
+    if (!owner) return res.status(404).json({ error: 'Owner tidak ditemukan.' });
+    if (owner._count.tenants > 0 || owner._count.users > 0) {
+      return res.status(409).json({
+        error: `Owner "${owner.name}" masih memiliki ${owner._count.tenants} cabang dan ${owner._count.users} akun. Pindahkan atau hapus dulu.`,
+      });
+    }
+    await prisma.owner.delete({ where: { id: owner.id } });
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ================= MANAJEMEN AKUN PENGGUNA (RBAC KETAT) =================
+const ALLOWED_CREATE_ROLES = {
+  DEVELOPER: ['DEVELOPER', 'OWNER', 'ADMIN_CABANG', 'KASIR'],
+  OWNER: ['ADMIN_CABANG', 'KASIR'],
+  ADMIN_CABANG: ['KASIR'],
+};
+
+app.get('/api/users', requireAuth, requireRoles('DEVELOPER', 'OWNER', 'ADMIN_CABANG'), async (req, res) => {
+  try {
+    const u = req.authUser;
+    let where = {};
+    if (u.role === 'OWNER') {
+      where = { ownerId: u.ownerId || '__none__' };
+    } else if (u.role === 'ADMIN_CABANG') {
+      where = { tenantId: u.tenantId || '__none__', role: { in: ['ADMIN_CABANG', 'KASIR'] } };
+    }
+
+    const users = await prisma.user.findMany({
+      where,
+      select: {
+        id: true,
+        email: true,
+        fullName: true,
+        phone: true,
+        role: true,
+        ownerId: true,
+        tenantId: true,
+        isActive: true,
+        createdAt: true,
+        owner: { select: { id: true, name: true } },
+        tenant: { select: { id: true, name: true, storeCode: true } },
+      },
+      orderBy: [{ role: 'asc' }, { createdAt: 'desc' }],
+    });
+    res.json(users);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/users', requireAuth, requireRoles('DEVELOPER', 'OWNER', 'ADMIN_CABANG'), async (req, res) => {
+  try {
+    if (!supabaseAdmin) {
+      return res.status(503).json({
+        error: 'SUPABASE_SECRET_KEY belum diatur di .env server.',
+      });
+    }
+
+    const caller = req.authUser;
+    const email = String(req.body.email || '').trim().toLowerCase();
+    const password = String(req.body.password || '');
+    const fullName = String(req.body.fullName || '').trim();
+    const phone = String(req.body.phone || '').trim() || null;
+    const role = String(req.body.role || '').trim().toUpperCase();
+
+    if (!email || !email.includes('@')) return res.status(400).json({ error: 'Email tidak valid.' });
+    if (!password || password.length < 8) return res.status(400).json({ error: 'Password minimal 8 karakter.' });
+    if (!fullName) return res.status(400).json({ error: 'Nama lengkap wajib diisi.' });
+
+    const allowedRoles = ALLOWED_CREATE_ROLES[caller.role] || [];
+    if (!allowedRoles.includes(role)) {
+      return res.status(403).json({ error: `Role ${caller.role} tidak diizinkan membuat akun ${role}.` });
+    }
+
+    let ownerId = null;
+    let tenantId = null;
+
+    if (role === 'DEVELOPER') {
+      ownerId = null;
+      tenantId = null;
+    } else if (role === 'OWNER') {
+      ownerId = req.body.ownerId || null;
+      if (!ownerId) return res.status(400).json({ error: 'Pilih Owner untuk akun ini.' });
+      const owner = await prisma.owner.findUnique({ where: { id: ownerId } });
+      if (!owner) return res.status(404).json({ error: 'Owner tidak ditemukan.' });
+    } else {
+      // ADMIN_CABANG atau KASIR wajib terhubung ke cabang
+      tenantId = caller.role === 'ADMIN_CABANG' ? caller.tenantId : (req.body.tenantId || null);
+      if (!tenantId) return res.status(400).json({ error: 'Cabang wajib dipilih.' });
+      const tenant = await prisma.tenant.findUnique({ where: { id: tenantId } });
+      if (!tenant) return res.status(404).json({ error: 'Cabang tidak ditemukan.' });
+      if (caller.role === 'OWNER' && tenant.ownerId !== caller.ownerId) {
+        return res.status(403).json({ error: 'Anda tidak memiliki akses ke cabang milik owner lain.' });
+      }
+      ownerId = tenant.ownerId;
+    }
+
+    const exists = await prisma.user.findUnique({ where: { email } });
+    if (exists) return res.status(409).json({ error: 'Email sudah terdaftar di sistem.' });
+
+    const { data: authData, error: authErr } = await supabaseAdmin.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+    });
+    if (authErr || !authData?.user) {
+      return res.status(400).json({ error: authErr?.message || 'Gagal membuat akun di Supabase Auth.' });
+    }
+
+    try {
+      const created = await prisma.user.create({
+        data: {
+          id: authData.user.id,
+          email,
+          fullName,
+          phone,
+          role,
+          ownerId,
+          tenantId,
+          isActive: true,
+        },
+        select: {
+          id: true,
+          email: true,
+          fullName: true,
+          phone: true,
+          role: true,
+          ownerId: true,
+          tenantId: true,
+          isActive: true,
+          createdAt: true,
+          owner: { select: { id: true, name: true } },
+          tenant: { select: { id: true, name: true, storeCode: true } },
+        },
+      });
+      res.status(201).json(created);
+    } catch (dbErr) {
+      // Rollback auth user jika insert profil gagal
+      await supabaseAdmin.auth.admin.deleteUser(authData.user.id).catch(() => {});
+      throw dbErr;
+    }
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.patch('/api/users/:id', requireAuth, requireRoles('DEVELOPER', 'OWNER', 'ADMIN_CABANG'), async (req, res) => {
+  try {
+    const caller = req.authUser;
+    const target = await prisma.user.findUnique({ where: { id: req.params.id } });
+    if (!target) return res.status(404).json({ error: 'Akun tidak ditemukan.' });
+
+    // Validasi scope
+    if (caller.role === 'OWNER') {
+      if (target.ownerId !== caller.ownerId || ['DEVELOPER', 'OWNER'].includes(target.role)) {
+        return res.status(403).json({ error: 'Anda tidak memiliki izin mengubah akun ini.' });
+      }
+    } else if (caller.role === 'ADMIN_CABANG') {
+      if (target.tenantId !== caller.tenantId || target.role !== 'KASIR') {
+        return res.status(403).json({ error: 'Admin Cabang hanya dapat mengubah akun Kasir di cabangnya.' });
+      }
+    }
+
+    if (req.body.isActive === false && target.id === caller.id) {
+      return res.status(400).json({ error: 'Anda tidak dapat menonaktifkan akun sendiri.' });
+    }
+
+    const data = {};
+    if (req.body.fullName !== undefined && String(req.body.fullName).trim()) {
+      data.fullName = String(req.body.fullName).trim();
+    }
+    if (req.body.phone !== undefined) {
+      data.phone = String(req.body.phone || '').trim() || null;
+    }
+    if (typeof req.body.isActive === 'boolean') {
+      data.isActive = req.body.isActive;
+    }
+
+    // Pembaruan lanjutan (email, role, owner/cabang, reset password) khusus DEVELOPER
+    const newPassword = req.body.newPassword ? String(req.body.newPassword) : '';
+    const newEmail = req.body.email !== undefined ? String(req.body.email || '').trim().toLowerCase() : undefined;
+
+    if (caller.role === 'DEVELOPER') {
+      if (newEmail && newEmail !== target.email) {
+        if (!newEmail.includes('@')) return res.status(400).json({ error: 'Format email tidak valid.' });
+        const emailTaken = await prisma.user.findUnique({ where: { email: newEmail } });
+        if (emailTaken) return res.status(409).json({ error: 'Email sudah digunakan akun lain.' });
+        data.email = newEmail;
+      }
+
+      if (req.body.role !== undefined) {
+        const nextRole = String(req.body.role).trim().toUpperCase();
+        if (!['DEVELOPER', 'OWNER', 'ADMIN_CABANG', 'KASIR'].includes(nextRole)) {
+          return res.status(400).json({ error: 'Role tidak valid.' });
+        }
+        if (target.id === caller.id && nextRole !== 'DEVELOPER') {
+          return res.status(400).json({ error: 'Anda tidak dapat menurunkan role akun Developer sendiri.' });
+        }
+        data.role = nextRole;
+
+        if (nextRole === 'DEVELOPER') {
+          data.ownerId = null;
+          data.tenantId = null;
+        } else if (nextRole === 'OWNER') {
+          const nextOwnerId = req.body.ownerId || target.ownerId;
+          if (!nextOwnerId) return res.status(400).json({ error: 'Owner wajib dipilih untuk role OWNER.' });
+          const ownerExists = await prisma.owner.findUnique({ where: { id: nextOwnerId } });
+          if (!ownerExists) return res.status(404).json({ error: 'Owner tidak ditemukan.' });
+          data.ownerId = ownerExists.id;
+          data.tenantId = null;
+        } else {
+          const nextTenantId = req.body.tenantId || target.tenantId;
+          if (!nextTenantId) return res.status(400).json({ error: 'Cabang wajib dipilih untuk role ini.' });
+          const tenantExists = await prisma.tenant.findUnique({ where: { id: nextTenantId } });
+          if (!tenantExists) return res.status(404).json({ error: 'Cabang tidak ditemukan.' });
+          data.tenantId = tenantExists.id;
+          data.ownerId = tenantExists.ownerId;
+        }
+      }
+
+      // Sinkronkan email/password ke Supabase Auth jika diubah
+      const authUpdate = {};
+      if (data.email) authUpdate.email = data.email;
+      if (newPassword) {
+        if (newPassword.length < 8) return res.status(400).json({ error: 'Password baru minimal 8 karakter.' });
+        authUpdate.password = newPassword;
+      }
+      if (Object.keys(authUpdate).length > 0) {
+        if (!supabaseAdmin) {
+          return res.status(503).json({ error: 'SUPABASE_SECRET_KEY belum diatur di .env server.' });
+        }
+        const { error: authErr } = await supabaseAdmin.auth.admin.updateUserById(target.id, authUpdate);
+        if (authErr) return res.status(400).json({ error: `Gagal memperbarui Supabase Auth: ${authErr.message}` });
+      }
+    }
+
+    const updated = await prisma.user.update({
+      where: { id: target.id },
+      data,
+      select: {
+        id: true,
+        email: true,
+        fullName: true,
+        phone: true,
+        role: true,
+        ownerId: true,
+        tenantId: true,
+        isActive: true,
+        createdAt: true,
+        owner: { select: { id: true, name: true } },
+        tenant: { select: { id: true, name: true, storeCode: true } },
+      },
+    });
+    res.json(updated);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// HAPUS AKUN PENGGUNA (KHUSUS DEVELOPER — hapus dari Supabase Auth + public."User")
+app.delete('/api/users/:id', requireAuth, requireRoles('DEVELOPER'), async (req, res) => {
+  try {
+    const caller = req.authUser;
+    const target = await prisma.user.findUnique({ where: { id: req.params.id } });
+    if (!target) return res.status(404).json({ error: 'Akun tidak ditemukan.' });
+    if (target.id === caller.id) {
+      return res.status(400).json({ error: 'Anda tidak dapat menghapus akun sendiri.' });
+    }
+
+    if (supabaseAdmin) {
+      const { error: authErr } = await supabaseAdmin.auth.admin.deleteUser(target.id);
+      if (authErr && !/not found/i.test(authErr.message || '')) {
+        return res.status(400).json({ error: `Gagal menghapus akun dari Supabase Auth: ${authErr.message}` });
+      }
+    }
+
+    await prisma.user.delete({ where: { id: target.id } });
+    res.json({ success: true, deletedId: target.id });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ================= LAPORAN KEUANGAN & MONITORING REAL-TIME =================
+function getWibRange(period, dateStr) {
+  // Base tanggal dalam zona waktu Asia/Jakarta (UTC+7)
+  let y, m, d;
+  if (dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+    [y, m, d] = dateStr.split('-').map(Number);
+  } else {
+    const wib = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Jakarta' }));
+    y = wib.getFullYear();
+    m = wib.getMonth() + 1;
+    d = wib.getDate();
+  }
+
+  const startOfDayUtcMs = (yr, mo, dy) => Date.UTC(yr, mo - 1, dy, -7, 0, 0, 0);
+  const selectedIso = `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+
+  if (period === 'weekly') {
+    const ref = new Date(Date.UTC(y, m - 1, d));
+    const dayOfWeek = ref.getUTCDay(); // 0=Min..6=Sab
+    const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+    const startDate = new Date(Date.UTC(y, m - 1, d + diffToMonday));
+    const endDate = new Date(Date.UTC(startDate.getUTCFullYear(), startDate.getUTCMonth(), startDate.getUTCDate() + 7));
+    return {
+      period: 'weekly',
+      date: selectedIso,
+      start: new Date(startOfDayUtcMs(startDate.getUTCFullYear(), startDate.getUTCMonth() + 1, startDate.getUTCDate())),
+      end: new Date(startOfDayUtcMs(endDate.getUTCFullYear(), endDate.getUTCMonth() + 1, endDate.getUTCDate())),
+    };
+  }
+
+  if (period === 'monthly') {
+    const start = new Date(startOfDayUtcMs(y, m, 1));
+    const end = new Date(startOfDayUtcMs(m === 12 ? y + 1 : y, m === 12 ? 1 : m + 1, 1));
+    return { period: 'monthly', date: selectedIso, start, end };
+  }
+
+  // default: daily
+  const start = new Date(startOfDayUtcMs(y, m, d));
+  const next = new Date(Date.UTC(y, m - 1, d + 1));
+  const end = new Date(startOfDayUtcMs(next.getUTCFullYear(), next.getUTCMonth() + 1, next.getUTCDate()));
+  return { period: 'daily', date: selectedIso, start, end };
+}
+
+app.get('/api/reports/summary', requireAuth, requireRoles('DEVELOPER', 'OWNER', 'ADMIN_CABANG'), async (req, res) => {
+  try {
+    const period = ['daily', 'weekly', 'monthly'].includes(req.query.period) ? req.query.period : 'daily';
+    const range = getWibRange(period, req.query.date);
+
+    const accessible = await getAccessibleTenants(req.authUser);
+    const requestedTenantId = String(req.query.tenantId || 'all').trim();
+
+    let targetTenants = accessible;
+    if (req.authUser.role === 'ADMIN_CABANG') {
+      targetTenants = accessible.filter((t) => t.id === req.authUser.tenantId);
+    } else if (requestedTenantId && requestedTenantId !== 'all') {
+      targetTenants = accessible.filter((t) => t.id === requestedTenantId);
+      if (targetTenants.length === 0) {
+        return res.status(403).json({ error: 'Anda tidak memiliki akses ke cabang tersebut.' });
+      }
+    }
+
+    const tenantIds = targetTenants.map((t) => t.id);
+    const orders = tenantIds.length === 0 ? [] : await prisma.order.findMany({
+      where: {
+        tenantId: { in: tenantIds },
+        receivedAt: { gte: range.start, lt: range.end },
+      },
+      select: {
+        id: true,
+        tenantId: true,
+        invoiceNumber: true,
+        customerName: true,
+        totalAmount: true,
+        amountPaid: true,
+        remainingBalance: true,
+        weightKg: true,
+        paymentMethod: true,
+        paymentStatus: true,
+        workStatus: true,
+        receivedAt: true,
+      },
+      orderBy: { receivedAt: 'desc' },
+    });
+
+    const totals = {
+      orderCount: orders.length,
+      paidCount: 0,
+      unpaidCount: 0,
+      revenueReceived: 0,
+      totalBilled: 0,
+      totalRemaining: 0,
+      totalWeightKg: 0,
+    };
+
+    const byStatus = { QUEUED: 0, WASHING: 0, IRONING: 0, READY: 0, PICKED_UP: 0 };
+    const byPaymentMethod = {};
+    const branchMap = new Map();
+    targetTenants.forEach((t) => {
+      branchMap.set(t.id, {
+        tenantId: t.id,
+        storeCode: t.storeCode,
+        name: t.name,
+        ownerName: t.owner?.name || '-',
+        orderCount: 0,
+        revenueReceived: 0,
+        totalBilled: 0,
+        totalRemaining: 0,
+        totalWeightKg: 0,
+      });
+    });
+
+    orders.forEach((o) => {
+      totals.revenueReceived += o.amountPaid;
+      totals.totalBilled += o.totalAmount;
+      totals.totalRemaining += o.remainingBalance;
+      totals.totalWeightKg += o.weightKg;
+      if (o.paymentStatus === 'PAID') totals.paidCount += 1;
+      else totals.unpaidCount += 1;
+
+      byStatus[o.workStatus] = (byStatus[o.workStatus] || 0) + 1;
+      if (o.amountPaid > 0) {
+        byPaymentMethod[o.paymentMethod] = (byPaymentMethod[o.paymentMethod] || 0) + o.amountPaid;
+      }
+
+      const b = branchMap.get(o.tenantId);
+      if (b) {
+        b.orderCount += 1;
+        b.revenueReceived += o.amountPaid;
+        b.totalBilled += o.totalAmount;
+        b.totalRemaining += o.remainingBalance;
+        b.totalWeightKg += o.weightKg;
+      }
+    });
+
+    totals.totalWeightKg = Math.round(totals.totalWeightKg * 100) / 100;
+    const byBranch = Array.from(branchMap.values()).map((b) => ({
+      ...b,
+      totalWeightKg: Math.round(b.totalWeightKg * 100) / 100,
+    }));
+
+    res.json({
+      period: range.period,
+      date: range.date,
+      start: range.start,
+      end: range.end,
+      totals,
+      byStatus,
+      byPaymentMethod,
+      byBranch,
+      recentOrders: orders.slice(0, 15),
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 });
 

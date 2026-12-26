@@ -23,8 +23,17 @@
     .tabular-nums { font-variant-numeric: tabular-nums; }
     @media print {
       .no-print { display: none !important; }
-      body { background: #ffffff !important; padding: 0 !important; }
+      body { background: #ffffff !important; padding: 0 !important; margin: 0 !important; }
       .nota-card { box-shadow: none !important; border: none !important; max-width: 100% !important; border-radius: 0 !important; }
+      body.print-58 { width: 58mm !important; font-size: 10px !important; }
+      body.print-58 .nota-card { width: 58mm !important; }
+      body.print-58 .nota-card * { padding-left: 4px !important; padding-right: 4px !important; font-size: 10px !important; }
+      body.print-58 #store-name { font-size: 12px !important; }
+      body.print-58 #total-amount, body.print-58 #remaining-balance { font-size: 12px !important; }
+      body.print-80 { width: 80mm !important; font-size: 11px !important; }
+      body.print-80 .nota-card { width: 80mm !important; }
+      body.print-80 .nota-card * { font-size: 11px !important; }
+      body.print-80 #store-name { font-size: 13px !important; }
     }
   </style>
 </head>
@@ -133,13 +142,20 @@
     </div>
 
     <!-- Tombol Aksi Bawah -->
-    <div class="p-4 bg-slate-50/70 border-t border-slate-100 flex gap-2 no-print">
-      <button onclick="window.print()"
-        class="flex-1 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-medium py-2.5 rounded-xl text-xs transition">
-        Cetak / Simpan PDF
-      </button>
+    <div class="p-4 bg-slate-50/70 border-t border-slate-100 space-y-2 no-print">
+      <div class="flex items-center gap-2">
+        <select id="print-size" class="border border-slate-200 bg-white rounded-xl px-2.5 py-2.5 text-xs font-medium text-slate-700 focus:outline-none">
+          <option value="standard">PDF / A4</option>
+          <option value="80">Thermal 80mm</option>
+          <option value="58">Thermal 58mm</option>
+        </select>
+        <button onclick="printNota()"
+          class="flex-1 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-medium py-2.5 rounded-xl text-xs transition">
+          Cetak Struk
+        </button>
+      </div>
       <a id="wa-confirm-btn" href="#" target="_blank"
-        class="hidden flex-1 bg-slate-900 hover:bg-slate-800 text-white font-medium py-2.5 rounded-xl text-xs text-center transition">
+        class="hidden block w-full bg-slate-900 hover:bg-slate-800 text-white font-medium py-2.5 rounded-xl text-xs text-center transition">
         Kirim Bukti Bayar (WA)
       </a>
     </div>
@@ -177,6 +193,15 @@
         pricePerKg: order.pricePerKg,
         subtotal: order.subtotal
       }];
+    }
+
+    function printNota() {
+      const size = document.getElementById('print-size').value;
+      document.body.classList.remove('print-58', 'print-80');
+      if (size === '58') document.body.classList.add('print-58');
+      if (size === '80') document.body.classList.add('print-80');
+      window.print();
+      setTimeout(() => document.body.classList.remove('print-58', 'print-80'), 500);
     }
 
     function copyAccount(btn, accNo) {
