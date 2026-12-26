@@ -1,3 +1,4 @@
+require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const crypto = require('crypto');
@@ -8,7 +9,7 @@ const app = express();
 const prisma = new PrismaClient();
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '5mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.get('/', (req, res) => {
@@ -18,6 +19,65 @@ app.get('/', (req, res) => {
 app.get('/nota.html', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'nota.html'));
 });
+
+function normalizeQrisImage(value) {
+  if (value === undefined || value === null) return undefined;
+  const trimmed = String(value).trim();
+  if (!trimmed) return null;
+  const isDataUrl = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(trimmed);
+  const isHttpUrl = /^https?:\/\/.+/.test(trimmed);
+  if (!isDataUrl && !isHttpUrl) {
+    throw new Error('Format gambar QRIS tidak valid. Gunakan file gambar (PNG/JPG/WebP) atau URL http(s).');
+  }
+  return trimmed;
+}
+
+function normalizeOrderItems(body) {
+  let rawItems = [];
+  if (Array.isArray(body.items) && body.items.length > 0) {
+    rawItems = body.items;
+  } else if (body.serviceName !== undefined) {
+    rawItems = [{
+      serviceName: body.serviceName,
+      weightKg: body.weightKg,
+      pricePerKg: body.pricePerKg
+    }];
+  }
+
+  const normalized = rawItems.map((item) => {
+    const name = String(item.serviceName || '').trim();
+    const weight = parseFloat(item.weightKg);
+    const price = parseInt(item.pricePerKg, 10);
+    if (!name || isNaN(weight) || weight <= 0 || isNaN(price) || price < 0) {
+      throw new Error('Setiap layanan harus memiliki nama, berat > 0, dan harga valid.');
+    }
+    return {
+      serviceName: name,
+      weightKg: weight,
+      pricePerKg: price,
+      subtotal: Math.round(weight * price)
+    };
+  });
+
+  if (normalized.length === 0) {
+    throw new Error('Minimal 1 jenis layanan harus dipilih.');
+  }
+
+  const subtotal = normalized.reduce((sum, item) => sum + item.subtotal, 0);
+  const totalWeight = Math.round(normalized.reduce((sum, item) => sum + item.weightKg, 0) * 100) / 100;
+  const summaryName = normalized.length === 1
+    ? normalized[0].serviceName
+    : `${normalized[0].serviceName} (+${normalized.length - 1} lainnya)`;
+
+  return {
+    items: normalized,
+    itemsJson: JSON.stringify(normalized),
+    serviceName: summaryName,
+    weightKg: totalWeight,
+    pricePerKg: normalized[0].pricePerKg,
+    subtotal
+  };
+}
 
 function generatePublicHash() {
   return crypto.randomBytes(12).toString('hex');
@@ -146,26 +206,31 @@ app.get('/api/payment-methods', async (req, res) => {
 
 app.post('/api/payment-methods', async (req, res) => {
   try {
-    const { name, accountNo = '', accountName = '' } = req.body;
+    const { name, accountNo = '', accountName = '', qrisImage } = req.body;
+    const normalizedQris = normalizeQrisImage(qrisImage);
     const created = await prisma.paymentMethod.create({
-      data: { name, accountNo, accountName }
+      data: { name, accountNo, accountName, qrisImage: normalizedQris ?? null }
     });
     res.json(created);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(400).json({ error: err.message });
   }
 });
 
 app.put('/api/payment-methods/:id', async (req, res) => {
   try {
-    const { name, accountNo = '', accountName = '' } = req.body;
+    const { name, accountNo = '', accountName = '', qrisImage } = req.body;
+    const data = { name, accountNo, accountName };
+    if (qrisImage !== undefined) {
+      data.qrisImage = normalizeQrisImage(qrisImage);
+    }
     const updated = await prisma.paymentMethod.update({
       where: { id: req.params.id },
-      data: { name, accountNo, accountName }
+      data
     });
     res.json(updated);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(400).json({ error: err.message });
   }
 });
 
@@ -197,15 +262,14 @@ app.post('/api/orders', async (req, res) => {
       storeCode = 'WW9LY2',
       customerName,
       customerPhone,
-      serviceName,
-      weightKg,
-      pricePerKg,
       discount = 0,
       dpAmount = 0,
       amountPaid = 0,
       paymentMethod = 'TUNAI (CASH)',
       garmentDetails = []
     } = req.body;
+
+    const itemSummary = normalizeOrderItems(req.body);
 
     // Otomatis buat data gerai jika belum ada di database
     const tenant = await prisma.tenant.upsert({
@@ -220,9 +284,9 @@ app.post('/api/orders', async (req, res) => {
       }
     });
 
-    const subtotal = Math.round(parseFloat(weightKg) * parseInt(pricePerKg));
-    const totalAmount = Math.max(0, subtotal - parseInt(discount));
-    const totalPaidNow = parseInt(amountPaid) > 0 ? parseInt(amountPaid) : parseInt(dpAmount);
+    const discountInt = parseInt(discount, 10) || 0;
+    const totalAmount = Math.max(0, itemSummary.subtotal - discountInt);
+    const totalPaidNow = parseInt(amountPaid, 10) > 0 ? parseInt(amountPaid, 10) : (parseInt(dpAmount, 10) || 0);
     const remainingBalance = Math.max(0, totalAmount - totalPaidNow);
     const changeAmount = Math.max(0, totalPaidNow - totalAmount);
 
@@ -237,13 +301,13 @@ app.post('/api/orders', async (req, res) => {
         tenantId: tenant.id,
         customerName,
         customerPhone,
-        serviceName,
-        weightKg: parseFloat(weightKg),
-        pricePerKg: parseInt(pricePerKg),
-        subtotal,
-        discount: parseInt(discount),
+        serviceName: itemSummary.serviceName,
+        weightKg: itemSummary.weightKg,
+        pricePerKg: itemSummary.pricePerKg,
+        subtotal: itemSummary.subtotal,
+        discount: discountInt,
         totalAmount,
-        dpAmount: parseInt(dpAmount),
+        dpAmount: parseInt(dpAmount, 10) || 0,
         remainingBalance,
         amountPaid: totalPaidNow,
         changeAmount,
@@ -251,6 +315,7 @@ app.post('/api/orders', async (req, res) => {
         paymentStatus,
         workStatus: 'QUEUED',
         garmentDetails: JSON.stringify(garmentDetails),
+        itemsJson: itemSummary.itemsJson,
         paidAt: paymentStatus === 'PAID' ? new Date() : null
       }
     });
@@ -267,9 +332,6 @@ app.put('/api/orders/:id', async (req, res) => {
     const {
       customerName,
       customerPhone,
-      serviceName,
-      weightKg,
-      pricePerKg,
       discount = 0,
       amountPaid = 0,
       paymentMethod,
@@ -279,9 +341,10 @@ app.put('/api/orders/:id', async (req, res) => {
     const existing = await prisma.order.findUnique({ where: { id: req.params.id } });
     if (!existing) return res.status(404).json({ error: 'Order tidak ditemukan' });
 
-    const subtotal = Math.round(parseFloat(weightKg) * parseInt(pricePerKg));
-    const totalAmount = Math.max(0, subtotal - parseInt(discount));
-    const paidInt = parseInt(amountPaid);
+    const itemSummary = normalizeOrderItems(req.body);
+    const discountInt = parseInt(discount, 10) || 0;
+    const totalAmount = Math.max(0, itemSummary.subtotal - discountInt);
+    const paidInt = parseInt(amountPaid, 10) || 0;
     const remainingBalance = Math.max(0, totalAmount - paidInt);
     const changeAmount = Math.max(0, paidInt - totalAmount);
 
@@ -294,11 +357,11 @@ app.put('/api/orders/:id', async (req, res) => {
       data: {
         customerName,
         customerPhone,
-        serviceName,
-        weightKg: parseFloat(weightKg),
-        pricePerKg: parseInt(pricePerKg),
-        subtotal,
-        discount: parseInt(discount),
+        serviceName: itemSummary.serviceName,
+        weightKg: itemSummary.weightKg,
+        pricePerKg: itemSummary.pricePerKg,
+        subtotal: itemSummary.subtotal,
+        discount: discountInt,
         totalAmount,
         remainingBalance,
         amountPaid: paidInt,
@@ -306,6 +369,7 @@ app.put('/api/orders/:id', async (req, res) => {
         paymentMethod,
         paymentStatus,
         garmentDetails: JSON.stringify(garmentDetails),
+        itemsJson: itemSummary.itemsJson,
         paidAt: paymentStatus === 'PAID' && !existing.paidAt ? new Date() : existing.paidAt
       }
     });
@@ -372,7 +436,10 @@ app.get('/api/public/nota/:publicHash', async (req, res) => {
 
     const paymentMethods = await prisma.paymentMethod.findMany({
       where: {
-        accountNo: { not: '' }
+        OR: [
+          { accountNo: { not: '' } },
+          { AND: [{ qrisImage: { not: null } }, { qrisImage: { not: '' } }] }
+        ]
       },
       orderBy: { name: 'asc' }
     });

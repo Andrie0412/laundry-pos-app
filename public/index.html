@@ -4,257 +4,416 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Kasir & Dashboard Laundry POS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
 </head>
-<body class="bg-gray-100 font-sans text-gray-800">
+<body class="bg-slate-50 font-sans text-slate-800 antialiased min-h-screen">
 
   <!-- Navbar & Menu Navigasi -->
-  <nav class="bg-blue-700 text-white px-6 py-4 shadow-md">
-    <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
-      <div>
-        <h1 class="text-xl font-bold tracking-wide">LaundryPOS Dashboard</h1>
-        <p class="text-xs text-blue-200">Sistem Kasir, Master Data & Pelacakan Cucian</p>
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-slate-200/80">
+    <div class="max-w-[1440px] mx-auto px-4 py-3 flex flex-col md:flex-row justify-between items-center gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-sm shrink-0">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="18" height="20" x="3" y="2" rx="3"/>
+            <circle cx="12" cy="13" r="5"/>
+            <path d="M12 18a2.5 2.5 0 0 0 0-5 2.5 2.5 0 0 1 0-5"/>
+            <path d="M7 6h.01M10 6h.01"/>
+          </svg>
+        </div>
+        <div class="leading-tight">
+          <h1 class="text-[15px] font-semibold tracking-tight text-slate-900">LaundryPOS</h1>
+          <p class="text-[11px] text-slate-500">Kasir, Master Data & Pelacakan</p>
+        </div>
       </div>
 
       <!-- Menu Tab -->
-      <div class="flex bg-blue-800 p-1 rounded-lg text-xs font-semibold">
-        <button onclick="switchTab('kasir')" id="tab-btn-kasir" class="px-4 py-2 rounded-md bg-white text-blue-800 shadow">
+      <nav class="flex items-center bg-slate-100/90 p-1 rounded-xl border border-slate-200/60 text-xs font-medium">
+        <button onclick="switchTab('kasir')" id="tab-btn-kasir"
+          class="px-3.5 py-1.5 rounded-lg bg-white text-slate-900 shadow-sm ring-1 ring-slate-200/70 transition whitespace-nowrap">
           Kasir & Daftar Cucian
         </button>
-        <button onclick="switchTab('layanan')" id="tab-btn-layanan" class="px-4 py-2 rounded-md text-blue-100 hover:text-white">
-          Master Jenis Layanan
+        <button onclick="switchTab('layanan')" id="tab-btn-layanan"
+          class="px-3.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition whitespace-nowrap">
+          Master Layanan
         </button>
-        <button onclick="switchTab('pembayaran')" id="tab-btn-pembayaran" class="px-4 py-2 rounded-md text-blue-100 hover:text-white">
+        <button onclick="switchTab('pembayaran')" id="tab-btn-pembayaran"
+          class="px-3.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition whitespace-nowrap">
           Master Pembayaran
         </button>
-      </div>
+      </nav>
 
-      <div class="text-right">
-        <p class="text-xs text-blue-200">Total Pemasukan Masuk</p>
-        <p id="today-revenue" class="text-lg font-bold">Rp 0</p>
+      <!-- Revenue Pill -->
+      <div class="flex items-center gap-3 bg-slate-50 border border-slate-200/80 rounded-xl px-3.5 py-1.5">
+        <div class="flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+          <span class="text-[11px] font-medium text-slate-500 whitespace-nowrap">Pemasukan Masuk</span>
+        </div>
+        <span id="today-revenue" class="text-sm font-semibold text-slate-900 tabular-nums whitespace-nowrap">Rp 0</span>
       </div>
     </div>
-  </nav>
+  </header>
 
   <!-- ==================== SECTION 1: KASIR & DAFTAR CUCIAN ==================== -->
-  <div id="section-kasir" class="max-w-7xl mx-auto p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
-    
+  <main id="section-kasir" class="max-w-[1440px] mx-auto px-4 py-4 grid grid-cols-1 lg:grid-cols-[340px_minmax(0,1fr)] gap-5 items-start">
+
     <!-- FORM INPUT ORDER KASIR -->
-    <div class="bg-white rounded-xl shadow-md p-6 h-fit">
-      <h2 class="text-lg font-bold text-gray-800 border-b pb-3 mb-4">+ Input Transaksi Baru</h2>
-      
-      <form id="order-form" class="space-y-3 text-sm">
+    <section class="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-4 h-fit">
+      <div class="flex items-center justify-between pb-2.5 mb-3 border-b border-slate-100">
         <div>
-          <label class="block font-medium text-gray-700 mb-1">Nama Pelanggan *</label>
-          <input type="text" id="customerName" required placeholder="Nama Customer"
-            class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+          <h2 class="text-[15px] font-semibold text-slate-900">Transaksi Baru</h2>
+          <p class="text-[11px] text-slate-500">Bisa menambahkan lebih dari 1 jenis layanan</p>
+        </div>
+      </div>
+
+      <form id="order-form" class="space-y-2.5 text-sm">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Nama Pelanggan <span class="text-rose-500">*</span></label>
+          <input type="text" id="customerName" required placeholder="Nama customer"
+            class="w-full border border-slate-200 rounded-lg px-3 py-1.5 text-slate-900 placeholder:text-slate-400 bg-white transition focus:outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-900/5">
         </div>
 
         <div>
-          <label class="block font-medium text-gray-700 mb-1">No. WhatsApp *</label>
+          <label class="block text-xs font-medium text-slate-600 mb-1">No. WhatsApp <span class="text-rose-500">*</span></label>
           <input type="tel" id="customerPhone" required placeholder="Contoh: 08123456789"
-            class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            class="w-full border border-slate-200 rounded-lg px-3 py-1.5 text-slate-900 placeholder:text-slate-400 bg-white transition focus:outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-900/5 tabular-nums">
+        </div>
+
+        <!-- Daftar Multi-Layanan -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="block text-xs font-medium text-slate-600">Layanan <span class="text-rose-500">*</span></label>
+            <button type="button" onclick="addServiceRow('order')"
+              class="text-[11px] font-medium text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200/80 px-2 py-0.5 rounded-md transition whitespace-nowrap">
+              + Tambah Layanan
+            </button>
+          </div>
+          <div id="order-items-container" class="space-y-2"></div>
         </div>
 
         <div>
-          <label class="block font-medium text-gray-700 mb-1">Jenis Layanan</label>
-          <select id="serviceName" onchange="updatePrice()"
-            class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
-          </select>
-        </div>
-
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block font-medium text-gray-700 mb-1">Berat (Kg) *</label>
-            <input type="number" step="0.01" id="weightKg" required placeholder="3.86" oninput="calculateTotal()"
-              class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
-          </div>
-          <div>
-            <label class="block font-medium text-gray-700 mb-1">Harga / Kg (Rp)</label>
-            <input type="number" id="pricePerKg" oninput="calculateTotal()"
-              class="w-full border rounded-lg px-3 py-2 bg-gray-50">
-          </div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Diskon (Rp)</label>
+          <input type="number" id="discount" value="0" min="0" oninput="calculateTotal()"
+            class="w-full border border-slate-200 rounded-lg px-3 py-1.5 text-slate-900 bg-white transition focus:outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-900/5 tabular-nums">
         </div>
 
         <div>
-          <label class="block font-medium text-gray-700 mb-1">Diskon (Rp)</label>
-          <input type="number" id="discount" value="0" oninput="calculateTotal()"
-            class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+          <label class="block text-xs font-medium text-slate-600 mb-1">Rincian Pakaian <span class="text-slate-400 font-normal">(opsional)</span></label>
+          <input type="text" id="garmentDetails" placeholder="Kaos: 5 pcs, Celana: 3 pcs"
+            class="w-full border border-slate-200 rounded-lg px-3 py-1.5 text-slate-900 placeholder:text-slate-400 bg-white transition focus:outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-900/5">
         </div>
 
-        <div>
-          <label class="block font-medium text-gray-700 mb-1">Rincian Pakaian (Pisahkan koma)</label>
-          <input type="text" id="garmentDetails" placeholder="Contoh: Kaos: 5 pcs, Celana: 3 pcs"
-            class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
-        </div>
-
-        <div class="bg-blue-50 p-3 rounded-lg flex justify-between items-center font-bold text-base">
-          <span>Total Tagihan:</span>
-          <span id="displayTotal" class="text-blue-700">Rp 0</span>
-        </div>
-
-        <div class="grid grid-cols-2 gap-3">
+        <div class="bg-slate-50 border border-slate-200/80 px-3.5 py-2.5 rounded-xl flex justify-between items-center">
           <div>
-            <label class="block font-medium text-gray-700 mb-1">Metode Bayar</label>
-            <select id="paymentMethod" class="w-full border rounded-lg px-3 py-2"></select>
+            <span class="text-xs font-medium text-slate-600 block">Total Tagihan</span>
+            <span id="displayItemSummary" class="text-[10px] text-slate-400 tabular-nums">1 layanan · 0 Kg</span>
+          </div>
+          <span id="displayTotal" class="text-base font-bold text-slate-900 tabular-nums">Rp 0</span>
+        </div>
+
+        <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] gap-3 items-end">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1 whitespace-nowrap">Metode Bayar</label>
+            <select id="paymentMethod"
+              class="w-full border border-slate-200 rounded-lg px-3 py-1.5 text-slate-900 bg-white transition focus:outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-900/5"></select>
           </div>
           <div>
-            <label class="block font-medium text-gray-700 mb-1">Dibayar Sekarang (Rp)</label>
-            <input type="number" id="amountPaid" value="0" placeholder="0 = Bayar Nanti"
-              class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <label class="block text-xs font-medium text-slate-600 mb-1 whitespace-nowrap">Dibayar Sekarang (Rp)</label>
+            <input type="number" id="amountPaid" value="0" min="0" placeholder="0 = Bayar Nanti"
+              class="w-full border border-slate-200 rounded-lg px-3 py-1.5 text-slate-900 bg-white transition focus:outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-900/5 tabular-nums">
           </div>
         </div>
 
         <button type="submit"
-          class="w-full bg-blue-700 hover:bg-blue-800 text-white font-bold py-3 rounded-lg shadow transition mt-2">
-          SIMPAN TRANSAKSI
+          class="w-full bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white text-sm font-medium py-2.5 rounded-xl shadow-sm transition mt-1">
+          Simpan Transaksi
         </button>
       </form>
-    </div>
+    </section>
 
     <!-- DAFTAR TRANSAKSI & STATUS CUCIAN -->
-    <div class="lg:col-span-2 bg-white rounded-xl shadow-md p-6">
-      <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b pb-3 mb-4 gap-2">
-        <h2 class="text-lg font-bold text-gray-800">Daftar Cucian & Transaksi</h2>
-        <input type="text" id="searchInput" onkeyup="filterOrders()" placeholder="Cari nama, no. WA, / invoice..."
-          class="border rounded-lg px-3 py-1.5 text-sm w-full sm:w-72 focus:outline-none focus:ring-2 focus:ring-blue-500">
+    <section class="min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5">
+      <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center pb-4 mb-4 border-b border-slate-100 gap-3">
+        <div class="flex items-center gap-2.5">
+          <h2 class="text-[15px] font-semibold text-slate-900">Daftar Cucian & Transaksi</h2>
+          <span id="orders-count-badge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600 tabular-nums">0</span>
+        </div>
+        <div class="relative w-full sm:w-64">
+          <svg class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+          </svg>
+          <input type="text" id="searchInput" onkeyup="filterOrders()" placeholder="Cari nama, WA, atau invoice..."
+            class="w-full border border-slate-200 rounded-lg pr-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 bg-slate-50/70 transition focus:outline-none focus:bg-white focus:border-slate-400 focus:ring-4 focus:ring-slate-900/5"
+            style="padding-left: 2rem;">
+        </div>
       </div>
 
-      <div class="overflow-x-auto">
+      <div class="overflow-x-auto rounded-xl border border-slate-100">
         <table class="w-full text-left border-collapse text-sm">
           <thead>
-            <tr class="bg-gray-50 border-b text-gray-600 text-xs uppercase">
-              <th class="py-3 px-3">Invoice & Pelanggan</th>
-              <th class="py-3 px-3">No. WhatsApp</th>
-              <th class="py-3 px-3">Layanan & Berat</th>
-              <th class="py-3 px-3">Tagihan</th>
-              <th class="py-3 px-3">Status Cucian</th>
-              <th class="py-3 px-3 text-center">Aksi</th>
+            <tr class="bg-slate-50/90 border-b border-slate-200/70 text-slate-500 text-[11px] font-semibold uppercase tracking-wider whitespace-nowrap">
+              <th class="py-2.5 px-2.5">Invoice & Pelanggan</th>
+              <th class="py-2.5 px-2.5">WhatsApp</th>
+              <th class="py-2.5 px-2.5">Layanan & Berat</th>
+              <th class="py-2.5 px-2.5">Tagihan</th>
+              <th class="py-2.5 px-2.5">Status</th>
+              <th class="py-2.5 px-2.5 text-center">Aksi</th>
             </tr>
           </thead>
-          <tbody id="orders-table-body" class="divide-y"></tbody>
+          <tbody id="orders-table-body" class="divide-y divide-slate-100"></tbody>
         </table>
       </div>
-    </div>
-  </div>
+    </section>
+  </main>
 
   <!-- ==================== SECTION 2: MASTER JENIS LAYANAN ==================== -->
-  <div id="section-layanan" class="hidden max-w-4xl mx-auto p-6">
-    <div class="bg-white rounded-xl shadow-md p-6">
-      <h2 class="text-lg font-bold text-gray-800 border-b pb-3 mb-4">Kelola Master Jenis Layanan</h2>
-      
+  <section id="section-layanan" class="hidden max-w-5xl mx-auto px-4 py-6">
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-6">
+      <div class="pb-4 mb-5 border-b border-slate-100">
+        <h2 class="text-base font-semibold text-slate-900">Master Jenis Layanan</h2>
+        <p class="text-xs text-slate-500 mt-0.5">Atur daftar layanan dan tarif per kilogram atau satuan</p>
+      </div>
+
       <!-- Form Tambah Layanan -->
-      <form id="service-form" class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6 bg-gray-50 p-4 rounded-lg border">
-        <input type="text" id="newServiceName" required placeholder="Nama Layanan (misal: Cuci Bedcover)"
-          class="border rounded-lg px-3 py-2 text-sm bg-white">
-        <input type="number" id="newServicePrice" required placeholder="Harga per Kg/Pcs (misal: 25000)"
-          class="border rounded-lg px-3 py-2 text-sm bg-white">
-        <button type="submit" class="bg-blue-700 hover:bg-blue-800 text-white font-bold py-2 px-4 rounded-lg text-sm">
+      <form id="service-form" class="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,200px)_auto] gap-3 mb-5 bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/70">
+        <input type="text" id="newServiceName" required placeholder="Nama layanan (misal: Cuci Bedcover)"
+          class="min-w-0 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-900/5">
+        <input type="number" id="newServicePrice" required placeholder="Harga (misal: 25000)"
+          class="min-w-0 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white text-slate-900 placeholder:text-slate-400 tabular-nums focus:outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-900/5">
+        <button type="submit" class="bg-slate-900 hover:bg-slate-800 text-white font-medium py-2 px-4 rounded-lg text-sm whitespace-nowrap transition">
           + Tambah Layanan
         </button>
       </form>
 
-      <table class="w-full text-left border-collapse text-sm">
-        <thead>
-          <tr class="bg-gray-100 border-b text-xs uppercase text-gray-600">
-            <th class="py-3 px-4">Nama Jenis Layanan</th>
-            <th class="py-3 px-4">Harga Satuan</th>
-            <th class="py-3 px-4 text-center">Aksi</th>
-          </tr>
-        </thead>
-        <tbody id="services-table-body" class="divide-y"></tbody>
-      </table>
+      <div class="overflow-x-auto rounded-xl border border-slate-100">
+        <table class="w-full text-left border-collapse text-sm">
+          <thead>
+            <tr class="bg-slate-50/90 border-b border-slate-200/70 text-[11px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">
+              <th class="py-2.5 px-4">Nama Jenis Layanan</th>
+              <th class="py-2.5 px-4">Harga Satuan</th>
+              <th class="py-2.5 px-4 text-center">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="services-table-body" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
     </div>
-  </div>
+  </section>
 
   <!-- ==================== SECTION 3: MASTER METODE PEMBAYARAN ==================== -->
-  <div id="section-pembayaran" class="hidden max-w-4xl mx-auto p-6">
-    <div class="bg-white rounded-xl shadow-md p-6">
-      <h2 class="text-lg font-bold text-gray-800 border-b pb-3 mb-4">Kelola Master Metode Pembayaran</h2>
-      
+  <section id="section-pembayaran" class="hidden max-w-5xl mx-auto px-4 py-6">
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-6">
+      <div class="pb-4 mb-5 border-b border-slate-100">
+        <h2 class="text-base font-semibold text-slate-900">Master Metode Pembayaran</h2>
+        <p class="text-xs text-slate-500 mt-0.5">Kelola rekening bank, e-wallet, dan gambar QRIS yang tampil di nota digital</p>
+      </div>
+
       <!-- Form Tambah Pembayaran -->
-      <form id="payment-form" class="grid grid-cols-1 sm:grid-cols-4 gap-3 mb-6 bg-gray-50 p-4 rounded-lg border">
-        <input type="text" id="newPaymentName" required placeholder="Nama (misal: BCA / GOPAY)"
-          class="border rounded-lg px-3 py-2 text-sm bg-white">
-        <input type="text" id="newPaymentAccountNo" placeholder="No. Rek / No. HP (kosongkan jika Tunai)"
-          class="border rounded-lg px-3 py-2 text-sm bg-white">
-        <input type="text" id="newPaymentAccountName" placeholder="Atas Nama (misal: Andrie)"
-          class="border rounded-lg px-3 py-2 text-sm bg-white">
-        <button type="submit" class="bg-blue-700 hover:bg-blue-800 text-white font-bold py-2 px-4 rounded-lg text-sm">
-          + Tambah Pembayaran
-        </button>
+      <form id="payment-form" class="mb-5 bg-slate-50/80 p-4 rounded-xl border border-slate-200/70 space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] gap-3">
+          <input type="text" id="newPaymentName" required placeholder="Nama (misal: QRIS / BCA)"
+            class="min-w-0 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-900/5">
+          <input type="text" id="newPaymentAccountNo" placeholder="No. Rek / HP (opsional)"
+            class="min-w-0 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white text-slate-900 placeholder:text-slate-400 tabular-nums focus:outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-900/5">
+          <input type="text" id="newPaymentAccountName" placeholder="Atas nama (misal: Family Laundry)"
+            class="min-w-0 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-900/5">
+          <button type="submit" class="bg-slate-900 hover:bg-slate-800 text-white font-medium py-2 px-4 rounded-lg text-sm whitespace-nowrap transition">
+            + Tambah Pembayaran
+          </button>
+        </div>
+
+        <!-- Upload Gambar QRIS -->
+        <div class="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-200/60">
+          <label for="newPaymentQrisFile"
+            class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer transition whitespace-nowrap">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>
+            </svg>
+            Upload Gambar QRIS (opsional)
+          </label>
+          <input type="file" id="newPaymentQrisFile" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden"
+            onchange="handleQrisFileSelect(event, 'new')">
+          <span id="newPaymentQrisStatus" class="text-[11px] text-slate-500">PNG / JPG / WebP — otomatis dikompres agar ringan</span>
+          <div id="newPaymentQrisPreviewWrap" class="hidden items-center gap-2 ml-auto">
+            <img id="newPaymentQrisPreview" src="" alt="Preview QRIS" class="w-10 h-10 rounded-lg border border-slate-200 object-contain bg-white p-0.5 cursor-pointer" onclick="openQrisPreview(this.src)">
+            <button type="button" onclick="clearQrisInput('new')" class="text-[11px] font-medium text-rose-600 hover:underline">Hapus</button>
+          </div>
+        </div>
       </form>
 
-      <table class="w-full text-left border-collapse text-sm">
-        <thead>
-          <tr class="bg-gray-100 border-b text-xs uppercase text-gray-600">
-            <th class="py-3 px-4">Metode Pembayaran</th>
-            <th class="py-3 px-4">No. Rekening / E-Wallet</th>
-            <th class="py-3 px-4">Atas Nama</th>
-            <th class="py-3 px-4 text-center">Aksi</th>
-          </tr>
-        </thead>
-        <tbody id="payments-table-body" class="divide-y"></tbody>
-      </table>
+      <div class="overflow-x-auto rounded-xl border border-slate-100">
+        <table class="w-full text-left border-collapse text-sm">
+          <thead>
+            <tr class="bg-slate-50/90 border-b border-slate-200/70 text-[11px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">
+              <th class="py-2.5 px-4">Metode Pembayaran</th>
+              <th class="py-2.5 px-4">No. Rekening / E-Wallet</th>
+              <th class="py-2.5 px-4">Atas Nama</th>
+              <th class="py-2.5 px-4 text-center">Gambar QRIS</th>
+              <th class="py-2.5 px-4 text-center">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="payments-table-body" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
     </div>
-  </div>
+  </section>
 
   <!-- ==================== MODAL EDIT DATA TRANSAKSI CUCIAN ==================== -->
-  <div id="editModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-    <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6">
-      <div class="flex justify-between items-center border-b pb-3 mb-4">
-        <h3 class="text-lg font-bold text-gray-800">Edit Data Transaksi</h3>
-        <button onclick="closeEditModal()" class="text-gray-400 hover:text-gray-700 font-bold text-xl">&times;</button>
+  <div id="editModal" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xl max-w-lg w-full p-6 max-h-[92vh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-3.5 mb-4">
+        <h3 class="text-base font-semibold text-slate-900">Edit Data Transaksi</h3>
+        <button onclick="closeEditModal()" class="w-7 h-7 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition text-lg leading-none">&times;</button>
       </div>
 
       <form id="edit-order-form" class="space-y-3 text-sm">
         <input type="hidden" id="editOrderId">
-        <div>
-          <label class="block font-medium text-gray-700 mb-1">Nama Pelanggan</label>
-          <input type="text" id="editCustomerName" required class="w-full border rounded-lg px-3 py-2">
-        </div>
-        <div>
-          <label class="block font-medium text-gray-700 mb-1">No. WhatsApp</label>
-          <input type="tel" id="editCustomerPhone" required class="w-full border rounded-lg px-3 py-2">
-        </div>
-        <div>
-          <label class="block font-medium text-gray-700 mb-1">Jenis Layanan</label>
-          <select id="editServiceName" onchange="updateEditPrice()" class="w-full border rounded-lg px-3 py-2"></select>
-        </div>
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label class="block font-medium text-gray-700 mb-1">Berat (Kg)</label>
-            <input type="number" step="0.01" id="editWeightKg" required class="w-full border rounded-lg px-3 py-2">
+            <label class="block text-xs font-medium text-slate-600 mb-1">Nama Pelanggan</label>
+            <input type="text" id="editCustomerName" required
+              class="w-full border border-slate-200 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-900/5">
           </div>
           <div>
-            <label class="block font-medium text-gray-700 mb-1">Harga / Kg (Rp)</label>
-            <input type="number" id="editPricePerKg" required class="w-full border rounded-lg px-3 py-2">
+            <label class="block text-xs font-medium text-slate-600 mb-1">No. WhatsApp</label>
+            <input type="tel" id="editCustomerPhone" required
+              class="w-full border border-slate-200 rounded-lg px-3 py-2 text-slate-900 tabular-nums focus:outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-900/5">
           </div>
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block font-medium text-gray-700 mb-1">Diskon (Rp)</label>
-            <input type="number" id="editDiscount" class="w-full border rounded-lg px-3 py-2">
-          </div>
-          <div>
-            <label class="block font-medium text-gray-700 mb-1">Sudah Dibayar (Rp)</label>
-            <input type="number" id="editAmountPaid" class="w-full border rounded-lg px-3 py-2">
-          </div>
-        </div>
-        <div>
-          <label class="block font-medium text-gray-700 mb-1">Metode Pembayaran</label>
-          <select id="editPaymentMethod" class="w-full border rounded-lg px-3 py-2"></select>
-        </div>
-        <div>
-          <label class="block font-medium text-gray-700 mb-1">Rincian Pakaian (Pisahkan koma)</label>
-          <input type="text" id="editGarmentDetails" class="w-full border rounded-lg px-3 py-2">
         </div>
 
-        <div class="flex justify-end gap-2 pt-3 border-t">
-          <button type="button" onclick="closeEditModal()" class="px-4 py-2 bg-gray-200 rounded-lg font-semibold">Batal</button>
-          <button type="submit" class="px-4 py-2 bg-blue-700 text-white rounded-lg font-bold">Simpan Perubahan</button>
+        <!-- Daftar Multi-Layanan (Edit) -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="block text-xs font-medium text-slate-600">Layanan</label>
+            <button type="button" onclick="addServiceRow('edit')"
+              class="text-[11px] font-medium text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200/80 px-2 py-0.5 rounded-md transition whitespace-nowrap">
+              + Tambah Layanan
+            </button>
+          </div>
+          <div id="edit-order-items-container" class="space-y-2"></div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Diskon (Rp)</label>
+            <input type="number" id="editDiscount" min="0" oninput="calculateEditTotal()"
+              class="w-full border border-slate-200 rounded-lg px-3 py-2 text-slate-900 tabular-nums focus:outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-900/5">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Sudah Dibayar (Rp)</label>
+            <input type="number" id="editAmountPaid" min="0"
+              class="w-full border border-slate-200 rounded-lg px-3 py-2 text-slate-900 tabular-nums focus:outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-900/5">
+          </div>
+        </div>
+
+        <div class="bg-slate-50 border border-slate-200/80 px-3.5 py-2.5 rounded-xl flex justify-between items-center">
+          <span class="text-xs font-medium text-slate-600">Total Tagihan Baru</span>
+          <span id="editDisplayTotal" class="text-sm font-bold text-slate-900 tabular-nums">Rp 0</span>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Metode Pembayaran</label>
+          <select id="editPaymentMethod"
+            class="w-full border border-slate-200 rounded-lg px-3 py-2 text-slate-900 bg-white focus:outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-900/5"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Rincian Pakaian (pisahkan koma)</label>
+          <input type="text" id="editGarmentDetails"
+            class="w-full border border-slate-200 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-900/5">
+        </div>
+
+        <div class="flex justify-end gap-2 pt-4 border-t border-slate-100">
+          <button type="button" onclick="closeEditModal()"
+            class="px-4 py-2 rounded-lg text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition">Batal</button>
+          <button type="submit"
+            class="px-4 py-2 rounded-lg text-sm font-medium bg-slate-900 hover:bg-slate-800 text-white transition">Simpan Perubahan</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL EDIT METODE PEMBAYARAN (QRIS) ==================== -->
+  <div id="paymentEditModal" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xl max-w-md w-full p-6">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-3.5 mb-4">
+        <h3 class="text-base font-semibold text-slate-900">Edit Metode Pembayaran</h3>
+        <button onclick="closePaymentEditModal()" class="w-7 h-7 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition text-lg leading-none">&times;</button>
+      </div>
+
+      <form id="edit-payment-form" class="space-y-3 text-sm">
+        <input type="hidden" id="editPaymentId">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Nama Metode Pembayaran</label>
+          <input type="text" id="editPaymentName" required
+            class="w-full border border-slate-200 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-900/5">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">No. Rekening / No. HP <span class="text-slate-400 font-normal">(opsional)</span></label>
+          <input type="text" id="editPaymentAccountNo"
+            class="w-full border border-slate-200 rounded-lg px-3 py-2 text-slate-900 tabular-nums focus:outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-900/5">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Atas Nama <span class="text-slate-400 font-normal">(opsional)</span></label>
+          <input type="text" id="editPaymentAccountName"
+            class="w-full border border-slate-200 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-900/5">
+        </div>
+
+        <div class="pt-1">
+          <label class="block text-xs font-medium text-slate-600 mb-1.5">Gambar QRIS <span class="text-slate-400 font-normal">(opsional)</span></label>
+          <div class="border border-dashed border-slate-200 rounded-xl p-3 bg-slate-50/70 space-y-2.5">
+            <div id="editPaymentQrisPreviewWrap" class="hidden flex-col items-center gap-2">
+              <img id="editPaymentQrisPreview" src="" alt="Preview QRIS" class="max-h-44 rounded-lg border border-slate-200 bg-white p-1.5 object-contain cursor-pointer" onclick="openQrisPreview(this.src)">
+              <button type="button" onclick="clearQrisInput('edit')" class="text-xs font-medium text-rose-600 hover:underline">Hapus Gambar QRIS</button>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <label for="editPaymentQrisFile"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer transition">
+                Pilih / Ganti Gambar
+              </label>
+              <input type="file" id="editPaymentQrisFile" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden"
+                onchange="handleQrisFileSelect(event, 'edit')">
+              <span id="editPaymentQrisStatus" class="text-[11px] text-slate-500 text-right">PNG / JPG / WebP</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-4 border-t border-slate-100">
+          <button type="button" onclick="closePaymentEditModal()"
+            class="px-4 py-2 rounded-lg text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition">Batal</button>
+          <button type="submit"
+            class="px-4 py-2 rounded-lg text-sm font-medium bg-slate-900 hover:bg-slate-800 text-white transition">Simpan Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL PREVIEW GAMBAR QRIS ==================== -->
+  <div id="qrisPreviewModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-[2px] flex items-center justify-center p-4 z-50" onclick="closeQrisPreview()">
+    <div class="bg-white rounded-2xl p-4 shadow-2xl max-w-sm w-full" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-sm font-semibold text-slate-900">Preview QRIS</span>
+        <button onclick="closeQrisPreview()" class="w-7 h-7 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">&times;</button>
+      </div>
+      <div class="bg-slate-50 rounded-xl p-3 border border-slate-100 flex justify-center">
+        <img id="qrisPreviewModalImg" src="" alt="QRIS" class="max-h-[65vh] w-auto object-contain rounded-lg">
+      </div>
     </div>
   </div>
 
@@ -262,20 +421,288 @@
     let allOrders = [];
     let allServices = [];
     let allPayments = [];
-    const formatRp = (num) => 'Rp ' + Number(num).toLocaleString('id-ID');
+    let newPaymentQrisData = '';
+    let editPaymentQrisData = '';
+    let editPaymentQrisChanged = false;
+
+    const formatRp = (num) => 'Rp ' + Number(num || 0).toLocaleString('id-ID');
+
+    const escapeHtml = (str) => String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
+    function getOrderItems(order) {
+      if (order.itemsJson) {
+        try {
+          const parsed = JSON.parse(order.itemsJson);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        } catch (e) {}
+      }
+      return [{
+        serviceName: order.serviceName,
+        weightKg: order.weightKg,
+        pricePerKg: order.pricePerKg,
+        subtotal: order.subtotal
+      }];
+    }
 
     // ================= NAVIGASI TAB =================
     function switchTab(tab) {
       ['kasir', 'layanan', 'pembayaran'].forEach(t => {
         document.getElementById(`section-${t}`).classList.add('hidden');
         const btn = document.getElementById(`tab-btn-${t}`);
-        btn.classList.remove('bg-white', 'text-blue-800', 'shadow');
-        btn.classList.add('text-blue-100');
+        btn.classList.remove('bg-white', 'text-slate-900', 'shadow-sm', 'ring-1', 'ring-slate-200/70');
+        btn.classList.add('text-slate-600', 'hover:text-slate-900');
       });
       document.getElementById(`section-${tab}`).classList.remove('hidden');
       const activeBtn = document.getElementById(`tab-btn-${tab}`);
-      activeBtn.classList.add('bg-white', 'text-blue-800', 'shadow');
-      activeBtn.classList.remove('text-blue-100');
+      activeBtn.classList.add('bg-white', 'text-slate-900', 'shadow-sm', 'ring-1', 'ring-slate-200/70');
+      activeBtn.classList.remove('text-slate-600', 'hover:text-slate-900');
+    }
+
+    // ================= KOMPRESI & UPLOAD GAMBAR QRIS =================
+    function compressImageFile(file, maxSize = 720, quality = 0.85) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('File bukan gambar yang valid.'));
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxSize || height > maxSize) {
+              if (width > height) {
+                height = Math.round((height * maxSize) / width);
+                width = maxSize;
+              } else {
+                width = Math.round((width * maxSize) / height);
+                height = maxSize;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, width, height);
+            ctx.drawImage(img, 0, 0, width, height);
+            // Gunakan JPEG agar ukuran kecil namun tetap tajam untuk QRIS
+            const dataUrl = canvas.toDataURL('image/jpeg', quality);
+            resolve(dataUrl);
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleQrisFileSelect(event, mode) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const statusEl = document.getElementById(`${mode}PaymentQrisStatus`);
+      try {
+        statusEl.innerText = 'Memproses gambar...';
+        const dataUrl = await compressImageFile(file);
+        const approxKb = Math.round((dataUrl.length * 3) / 4 / 1024);
+
+        if (mode === 'new') {
+          newPaymentQrisData = dataUrl;
+        } else {
+          editPaymentQrisData = dataUrl;
+          editPaymentQrisChanged = true;
+        }
+        document.getElementById(`${mode}PaymentQrisPreview`).src = dataUrl;
+        document.getElementById(`${mode}PaymentQrisPreviewWrap`).classList.remove('hidden');
+        document.getElementById(`${mode}PaymentQrisPreviewWrap`).classList.add('flex');
+        statusEl.innerText = `Siap disimpan (~${approxKb} KB)`;
+      } catch (err) {
+        statusEl.innerText = err.message;
+        alert(err.message);
+      }
+    }
+
+    function clearQrisInput(mode) {
+      if (mode === 'new') {
+        newPaymentQrisData = '';
+        document.getElementById('newPaymentQrisFile').value = '';
+        document.getElementById('newPaymentQrisStatus').innerText = 'PNG / JPG / WebP — otomatis dikompres agar ringan';
+      } else {
+        editPaymentQrisData = '';
+        editPaymentQrisChanged = true;
+        document.getElementById('editPaymentQrisFile').value = '';
+        document.getElementById('editPaymentQrisStatus').innerText = 'Gambar akan dihapus saat disimpan';
+      }
+      document.getElementById(`${mode}PaymentQrisPreview`).src = '';
+      document.getElementById(`${mode}PaymentQrisPreviewWrap`).classList.add('hidden');
+      document.getElementById(`${mode}PaymentQrisPreviewWrap`).classList.remove('flex');
+    }
+
+    function openQrisPreview(src) {
+      if (!src) return;
+      document.getElementById('qrisPreviewModalImg').src = src;
+      document.getElementById('qrisPreviewModal').classList.remove('hidden');
+    }
+
+    function closeQrisPreview() {
+      document.getElementById('qrisPreviewModal').classList.add('hidden');
+    }
+
+    // ================= MULTI-LAYANAN (FORM KASIR & MODAL EDIT) =================
+    function buildServiceOptions(selectedName = '') {
+      return allServices.map(s => {
+        const selected = selectedName && s.name === selectedName ? 'selected' : '';
+        return `<option value="${escapeHtml(s.name)}" data-price="${s.price}" ${selected}>${escapeHtml(s.name)} (${formatRp(s.price)}/kg)</option>`;
+      }).join('');
+    }
+
+    function createServiceRowElement(mode, item = null) {
+      const defaultSrv = allServices[0] || { name: '', price: 0 };
+      const serviceName = item ? item.serviceName : defaultSrv.name;
+      const weightKg = item ? item.weightKg : '';
+      const pricePerKg = item ? item.pricePerKg : defaultSrv.price;
+
+      const row = document.createElement('div');
+      row.className = 'service-item-row bg-slate-50/80 border border-slate-200/80 rounded-xl p-2.5 space-y-2';
+
+      // Cek apakah serviceName ada di master; jika tidak (layanan lama terhapus), tambahkan option sementara
+      let optionsHtml = buildServiceOptions(serviceName);
+      if (serviceName && !allServices.some(s => s.name === serviceName)) {
+        optionsHtml = `<option value="${escapeHtml(serviceName)}" data-price="${pricePerKg}" selected>${escapeHtml(serviceName)}</option>` + optionsHtml;
+      }
+
+      row.innerHTML = `
+        <div class="flex items-center gap-1.5">
+          <select class="item-service flex-1 min-w-0 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 bg-white focus:outline-none focus:border-slate-400">
+            ${optionsHtml}
+          </select>
+          <button type="button" title="Hapus layanan"
+            class="item-remove-btn w-7 h-7 shrink-0 inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition text-sm leading-none">&times;</button>
+        </div>
+        <div class="grid grid-cols-[1fr_1fr_auto] gap-2 items-center">
+          <div>
+            <input type="number" step="0.01" min="0.01" required placeholder="Berat (Kg)" value="${weightKg}"
+              class="item-weight w-full border border-slate-200 rounded-lg px-2.5 py-1 text-xs text-slate-900 placeholder:text-slate-400 bg-white tabular-nums focus:outline-none focus:border-slate-400">
+          </div>
+          <div>
+            <input type="number" min="0" required placeholder="Harga/Kg" value="${pricePerKg}"
+              class="item-price w-full border border-slate-200 rounded-lg px-2.5 py-1 text-xs text-slate-700 bg-white tabular-nums focus:outline-none focus:border-slate-400">
+          </div>
+          <span class="item-subtotal text-[11px] font-semibold text-slate-700 tabular-nums whitespace-nowrap min-w-[68px] text-right">Rp 0</span>
+        </div>
+      `;
+
+      const selectEl = row.querySelector('.item-service');
+      const weightEl = row.querySelector('.item-weight');
+      const priceEl = row.querySelector('.item-price');
+      const removeBtn = row.querySelector('.item-remove-btn');
+
+      selectEl.addEventListener('change', () => {
+        const optPrice = selectEl.options[selectEl.selectedIndex]?.getAttribute('data-price');
+        if (optPrice !== null && optPrice !== undefined) {
+          priceEl.value = optPrice;
+        }
+        mode === 'order' ? calculateTotal() : calculateEditTotal();
+      });
+
+      weightEl.addEventListener('input', () => mode === 'order' ? calculateTotal() : calculateEditTotal());
+      priceEl.addEventListener('input', () => mode === 'order' ? calculateTotal() : calculateEditTotal());
+
+      removeBtn.addEventListener('click', () => {
+        const container = document.getElementById(mode === 'order' ? 'order-items-container' : 'edit-order-items-container');
+        if (container.children.length <= 1) return;
+        row.remove();
+        syncRemoveButtons(mode);
+        mode === 'order' ? calculateTotal() : calculateEditTotal();
+      });
+
+      return row;
+    }
+
+    function syncRemoveButtons(mode) {
+      const container = document.getElementById(mode === 'order' ? 'order-items-container' : 'edit-order-items-container');
+      const rows = container.querySelectorAll('.service-item-row');
+      rows.forEach(r => {
+        const btn = r.querySelector('.item-remove-btn');
+        if (rows.length <= 1) {
+          btn.classList.add('hidden');
+        } else {
+          btn.classList.remove('hidden');
+        }
+      });
+    }
+
+    function addServiceRow(mode, item = null) {
+      const container = document.getElementById(mode === 'order' ? 'order-items-container' : 'edit-order-items-container');
+      container.appendChild(createServiceRowElement(mode, item));
+      syncRemoveButtons(mode);
+      if (mode === 'order') calculateTotal();
+      else calculateEditTotal();
+    }
+
+    function resetServiceRows(mode, items = null) {
+      const container = document.getElementById(mode === 'order' ? 'order-items-container' : 'edit-order-items-container');
+      container.innerHTML = '';
+      if (Array.isArray(items) && items.length > 0) {
+        items.forEach(it => container.appendChild(createServiceRowElement(mode, it)));
+      } else {
+        container.appendChild(createServiceRowElement(mode, null));
+      }
+      syncRemoveButtons(mode);
+    }
+
+    function collectServiceRows(mode) {
+      const container = document.getElementById(mode === 'order' ? 'order-items-container' : 'edit-order-items-container');
+      const rows = Array.from(container.querySelectorAll('.service-item-row'));
+      return rows.map(row => ({
+        serviceName: row.querySelector('.item-service').value,
+        weightKg: parseFloat(row.querySelector('.item-weight').value) || 0,
+        pricePerKg: parseInt(row.querySelector('.item-price').value, 10) || 0
+      }));
+    }
+
+    function calculateTotal() {
+      const container = document.getElementById('order-items-container');
+      const rows = Array.from(container.querySelectorAll('.service-item-row'));
+      let subtotal = 0;
+      let totalWeight = 0;
+
+      rows.forEach(row => {
+        const w = parseFloat(row.querySelector('.item-weight').value) || 0;
+        const p = parseInt(row.querySelector('.item-price').value, 10) || 0;
+        const lineSub = Math.round(w * p);
+        row.querySelector('.item-subtotal').innerText = formatRp(lineSub);
+        subtotal += lineSub;
+        totalWeight += w;
+      });
+
+      const discount = parseInt(document.getElementById('discount').value, 10) || 0;
+      const total = Math.max(0, subtotal - discount);
+      const roundedWeight = Math.round(totalWeight * 100) / 100;
+
+      document.getElementById('displayTotal').innerText = formatRp(total);
+      document.getElementById('displayItemSummary').innerText = `${rows.length} layanan · ${roundedWeight} Kg`;
+      document.getElementById('amountPaid').value = total;
+    }
+
+    function calculateEditTotal() {
+      const container = document.getElementById('edit-order-items-container');
+      const rows = Array.from(container.querySelectorAll('.service-item-row'));
+      let subtotal = 0;
+
+      rows.forEach(row => {
+        const w = parseFloat(row.querySelector('.item-weight').value) || 0;
+        const p = parseInt(row.querySelector('.item-price').value, 10) || 0;
+        const lineSub = Math.round(w * p);
+        row.querySelector('.item-subtotal').innerText = formatRp(lineSub);
+        subtotal += lineSub;
+      });
+
+      const discount = parseInt(document.getElementById('editDiscount').value, 10) || 0;
+      const total = Math.max(0, subtotal - discount);
+      document.getElementById('editDisplayTotal').innerText = formatRp(total);
     }
 
     // ================= LOAD MASTER LAYANAN & PEMBAYARAN =================
@@ -287,44 +714,63 @@
       allServices = await resSrv.json();
       allPayments = await resPay.json();
 
-      // Isi Dropdown Layanan (Form Kasir & Form Edit)
-      const serviceOptions = allServices.map(s =>
-        `<option value="${s.name}" data-price="${s.price}">${s.name} (${formatRp(s.price)}/kg)</option>`
-      ).join('');
-      document.getElementById('serviceName').innerHTML = serviceOptions;
-      document.getElementById('editServiceName').innerHTML = serviceOptions;
-      if (allServices.length > 0) {
-        document.getElementById('pricePerKg').value = allServices[0].price;
+      // Inisialisasi baris layanan form kasir jika belum ada
+      const orderItemsContainer = document.getElementById('order-items-container');
+      if (orderItemsContainer.children.length === 0) {
+        resetServiceRows('order');
+      } else {
+        // Refresh option list tanpa menghapus input pengguna
+        orderItemsContainer.querySelectorAll('.service-item-row').forEach(row => {
+          const sel = row.querySelector('.item-service');
+          const curVal = sel.value;
+          sel.innerHTML = buildServiceOptions(curVal);
+        });
       }
 
       // Isi Dropdown Pembayaran (Form Kasir & Form Edit)
       const paymentOptions = allPayments.map(p =>
-        `<option value="${p.name}">${p.name}</option>`
+        `<option value="${escapeHtml(p.name)}">${escapeHtml(p.name)}</option>`
       ).join('');
       document.getElementById('paymentMethod').innerHTML = paymentOptions;
       document.getElementById('editPaymentMethod').innerHTML = paymentOptions;
 
       // Render Tabel Master Layanan
       document.getElementById('services-table-body').innerHTML = allServices.map(s => `
-        <tr class="hover:bg-gray-50">
-          <td class="py-3 px-4 font-medium">${s.name}</td>
-          <td class="py-3 px-4 font-semibold text-blue-700">${formatRp(s.price)}</td>
-          <td class="py-3 px-4 text-center space-x-1">
-            <button onclick="editService('${s.id}', '${s.name}', ${s.price})" class="bg-amber-500 text-white px-2.5 py-1 rounded text-xs font-semibold">Ubah</button>
-            <button onclick="deleteService('${s.id}')" class="bg-red-600 text-white px-2.5 py-1 rounded text-xs font-semibold">Hapus</button>
+        <tr class="hover:bg-slate-50/70 transition">
+          <td class="py-3 px-4 font-medium text-slate-800">${escapeHtml(s.name)}</td>
+          <td class="py-3 px-4 font-semibold text-slate-900 tabular-nums whitespace-nowrap">${formatRp(s.price)}</td>
+          <td class="py-3 px-4 text-center whitespace-nowrap">
+            <div class="inline-flex gap-1.5">
+              <button onclick="editService('${s.id}')"
+                class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-3 py-1 rounded-lg text-xs font-medium transition">Ubah</button>
+              <button onclick="deleteService('${s.id}')"
+                class="bg-white border border-slate-200 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 text-slate-500 px-3 py-1 rounded-lg text-xs font-medium transition">Hapus</button>
+            </div>
           </td>
         </tr>
       `).join('');
 
       // Render Tabel Master Pembayaran
       document.getElementById('payments-table-body').innerHTML = allPayments.map(p => `
-        <tr class="hover:bg-gray-50">
-          <td class="py-3 px-4 font-bold">${p.name}</td>
-          <td class="py-3 px-4 font-mono text-blue-700">${p.accountNo || '-'}</td>
-          <td class="py-3 px-4 text-gray-600">${p.accountName || '-'}</td>
-          <td class="py-3 px-4 text-center space-x-1">
-            <button onclick="editPayment('${p.id}', '${p.name}', '${p.accountNo || ''}', '${p.accountName || ''}')" class="bg-amber-500 text-white px-2.5 py-1 rounded text-xs font-semibold">Ubah</button>
-            <button onclick="deletePayment('${p.id}')" class="bg-red-600 text-white px-2.5 py-1 rounded text-xs font-semibold">Hapus</button>
+        <tr class="hover:bg-slate-50/70 transition">
+          <td class="py-3 px-4 font-semibold text-slate-900 whitespace-nowrap">${escapeHtml(p.name)}</td>
+          <td class="py-3 px-4 font-mono text-xs text-slate-700 whitespace-nowrap">${escapeHtml(p.accountNo || '-')}</td>
+          <td class="py-3 px-4 text-slate-600">${escapeHtml(p.accountName || '-')}</td>
+          <td class="py-3 px-4 text-center whitespace-nowrap">
+            ${p.qrisImage
+              ? `<button type="button" onclick="openQrisPreview(allPayments.find(x => x.id === '${p.id}')?.qrisImage)" class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 transition">
+                   <img src="${escapeHtml(p.qrisImage)}" alt="QRIS" class="w-7 h-7 rounded object-contain bg-white">
+                   <span class="text-[11px] font-medium text-slate-600">Lihat</span>
+                 </button>`
+              : `<span class="text-xs text-slate-400">-</span>`}
+          </td>
+          <td class="py-3 px-4 text-center whitespace-nowrap">
+            <div class="inline-flex gap-1.5">
+              <button onclick="openPaymentEditModal('${p.id}')"
+                class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-3 py-1 rounded-lg text-xs font-medium transition">Ubah</button>
+              <button onclick="deletePayment('${p.id}')"
+                class="bg-white border border-slate-200 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 text-slate-500 px-3 py-1 rounded-lg text-xs font-medium transition">Hapus</button>
+            </div>
           </td>
         </tr>
       `).join('');
@@ -345,10 +791,12 @@
       loadMasterData();
     });
 
-    async function editService(id, oldName, oldPrice) {
-      const name = prompt('Ubah Nama Layanan:', oldName);
+    async function editService(id) {
+      const s = allServices.find(item => item.id === id);
+      if (!s) return;
+      const name = prompt('Ubah Nama Layanan:', s.name);
       if (!name) return;
-      const price = prompt('Ubah Harga Satuan (angka saja):', oldPrice);
+      const price = prompt('Ubah Harga Satuan (angka saja):', s.price);
       if (!price) return;
       await fetch(`/api/services/${id}`, {
         method: 'PUT',
@@ -364,37 +812,85 @@
       loadMasterData();
     }
 
-    // CRUD Metode Pembayaran
+    // CRUD Metode Pembayaran (dengan Gambar QRIS)
     document.getElementById('payment-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      await fetch('/api/payment-methods', {
+      const res = await fetch('/api/payment-methods', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: document.getElementById('newPaymentName').value,
           accountNo: document.getElementById('newPaymentAccountNo').value,
-          accountName: document.getElementById('newPaymentAccountName').value
+          accountName: document.getElementById('newPaymentAccountName').value,
+          qrisImage: newPaymentQrisData || null
         })
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || 'Gagal menambahkan metode pembayaran.');
+        return;
+      }
       e.target.reset();
+      clearQrisInput('new');
       loadMasterData();
     });
 
-    async function editPayment(id, oldName, oldAccNo, oldAccName) {
-      const name = prompt('Ubah Nama Metode Pembayaran:', oldName);
-      if (!name) return;
-      const accountNo = prompt('Ubah No. Rekening / No. HP (kosongkan jika Tunai):', oldAccNo);
-      if (accountNo === null) return;
-      const accountName = prompt('Ubah Atas Nama Pemilik Rekening:', oldAccName);
-      if (accountName === null) return;
+    function openPaymentEditModal(id) {
+      const p = allPayments.find(item => item.id === id);
+      if (!p) return;
+      document.getElementById('editPaymentId').value = p.id;
+      document.getElementById('editPaymentName').value = p.name;
+      document.getElementById('editPaymentAccountNo').value = p.accountNo || '';
+      document.getElementById('editPaymentAccountName').value = p.accountName || '';
+      document.getElementById('editPaymentQrisFile').value = '';
 
-      await fetch(`/api/payment-methods/${id}`, {
+      editPaymentQrisData = p.qrisImage || '';
+      editPaymentQrisChanged = false;
+
+      if (p.qrisImage) {
+        document.getElementById('editPaymentQrisPreview').src = p.qrisImage;
+        document.getElementById('editPaymentQrisPreviewWrap').classList.remove('hidden');
+        document.getElementById('editPaymentQrisPreviewWrap').classList.add('flex');
+        document.getElementById('editPaymentQrisStatus').innerText = 'Gambar QRIS aktif';
+      } else {
+        document.getElementById('editPaymentQrisPreview').src = '';
+        document.getElementById('editPaymentQrisPreviewWrap').classList.add('hidden');
+        document.getElementById('editPaymentQrisPreviewWrap').classList.remove('flex');
+        document.getElementById('editPaymentQrisStatus').innerText = 'PNG / JPG / WebP';
+      }
+
+      document.getElementById('paymentEditModal').classList.remove('hidden');
+    }
+
+    function closePaymentEditModal() {
+      document.getElementById('paymentEditModal').classList.add('hidden');
+    }
+
+    document.getElementById('edit-payment-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('editPaymentId').value;
+      const payload = {
+        name: document.getElementById('editPaymentName').value,
+        accountNo: document.getElementById('editPaymentAccountNo').value,
+        accountName: document.getElementById('editPaymentAccountName').value
+      };
+      if (editPaymentQrisChanged) {
+        payload.qrisImage = editPaymentQrisData || '';
+      }
+
+      const res = await fetch(`/api/payment-methods/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, accountNo, accountName })
+        body: JSON.stringify(payload)
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || 'Gagal menyimpan perubahan metode pembayaran.');
+        return;
+      }
+      closePaymentEditModal();
       loadMasterData();
-    }
+    });
 
     async function deletePayment(id) {
       if (!confirm('Hapus metode pembayaran ini?')) return;
@@ -402,36 +898,24 @@
       loadMasterData();
     }
 
-    // ================= KALKULASI & INPUT KASIR =================
-    function updatePrice() {
-      const select = document.getElementById('serviceName');
-      const price = select.options[select.selectedIndex].getAttribute('data-price');
-      document.getElementById('pricePerKg').value = price;
-      calculateTotal();
-    }
-
-    function calculateTotal() {
-      const weight = parseFloat(document.getElementById('weightKg').value) || 0;
-      const price = parseInt(document.getElementById('pricePerKg').value) || 0;
-      const discount = parseInt(document.getElementById('discount').value) || 0;
-      const total = Math.max(0, Math.round(weight * price) - discount);
-      document.getElementById('displayTotal').innerText = formatRp(total);
-      document.getElementById('amountPaid').value = total;
-    }
-
+    // ================= SUBMIT ORDER BARU =================
     document.getElementById('order-form').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const items = collectServiceRows('order');
+      if (!items.length || items.some(it => !it.serviceName || it.weightKg <= 0)) {
+        alert('Pastikan setiap layanan dipilih dan berat lebih dari 0 Kg.');
+        return;
+      }
+
       const garmentRaw = document.getElementById('garmentDetails').value;
-      const garmentArray = garmentRaw ? garmentRaw.split(',').map(item => item.trim()) : [];
+      const garmentArray = garmentRaw ? garmentRaw.split(',').map(item => item.trim()).filter(Boolean) : [];
 
       const payload = {
         customerName: document.getElementById('customerName').value,
         customerPhone: document.getElementById('customerPhone').value,
-        serviceName: document.getElementById('serviceName').value,
-        weightKg: parseFloat(document.getElementById('weightKg').value),
-        pricePerKg: parseInt(document.getElementById('pricePerKg').value),
-        discount: parseInt(document.getElementById('discount').value) || 0,
-        amountPaid: parseInt(document.getElementById('amountPaid').value) || 0,
+        items,
+        discount: parseInt(document.getElementById('discount').value, 10) || 0,
+        amountPaid: parseInt(document.getElementById('amountPaid').value, 10) || 0,
         paymentMethod: document.getElementById('paymentMethod').value,
         garmentDetails: garmentArray
       };
@@ -446,9 +930,11 @@
       if (result.success) {
         alert('Transaksi berhasil disimpan! No. Invoice: ' + result.data.invoiceNumber);
         document.getElementById('order-form').reset();
-        if (allServices.length > 0) document.getElementById('pricePerKg').value = allServices[0].price;
+        resetServiceRows('order');
         document.getElementById('displayTotal').innerText = 'Rp 0';
         loadOrders();
+      } else {
+        alert(result.error || 'Gagal menyimpan transaksi.');
       }
     });
 
@@ -464,8 +950,11 @@
 
     function renderTable(orders) {
       const tbody = document.getElementById('orders-table-body');
+      const countBadge = document.getElementById('orders-count-badge');
+      if (countBadge) countBadge.innerText = orders.length;
+
       if (!orders.length) {
-        tbody.innerHTML = '<tr><td colspan="6" class="text-center py-6 text-gray-400">Belum ada transaksi.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center py-10 text-sm text-slate-400">Belum ada transaksi.</td></tr>';
         return;
       }
 
@@ -474,28 +963,38 @@
         const phoneClean = o.customerPhone.replace(/^0/, '62');
         const notaLink = `${window.location.origin}/nota.html?id=${o.publicHash}`;
         const waText = encodeURIComponent(`Halo *${o.customerName}*,\nBerikut nota digital laundry Anda (${o.invoiceNumber}):\n${notaLink}`);
+        const items = getOrderItems(o);
+
+        const servicesHtml = items.length === 1
+          ? `<div class="font-semibold text-slate-800 text-[13px] tabular-nums whitespace-nowrap">${items[0].weightKg} Kg</div>
+             <div class="text-xs text-slate-500 leading-snug mt-0.5">${escapeHtml(items[0].serviceName)}</div>`
+          : `<div class="flex items-center gap-1.5 whitespace-nowrap">
+               <span class="font-semibold text-slate-800 text-[13px] tabular-nums">${o.weightKg} Kg</span>
+               <span class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">${items.length} layanan</span>
+             </div>
+             <ul class="mt-1 space-y-0.5">
+               ${items.map(it => `<li class="text-[11px] text-slate-500 leading-snug">• <span class="tabular-nums font-medium text-slate-600">${it.weightKg} Kg</span> ${escapeHtml(it.serviceName)}</li>`).join('')}
+             </ul>`;
 
         return `
-          <tr class="hover:bg-gray-50">
-            <td class="py-3 px-3">
-              <div class="font-bold text-gray-800 uppercase">${o.customerName}</div>
-              <div class="text-xs text-blue-600 font-mono">${o.invoiceNumber}</div>
-              <div class="text-[11px] text-gray-400">${new Date(o.receivedAt).toLocaleString('id-ID')}</div>
+          <tr class="hover:bg-slate-50/70 transition align-middle">
+            <td class="py-3.5 px-2.5 whitespace-nowrap">
+              <div class="font-semibold text-slate-900 uppercase text-[13px] tracking-tight">${escapeHtml(o.customerName)}</div>
+              <div class="text-[11px] text-slate-500 font-mono mt-0.5">${escapeHtml(o.invoiceNumber)}</div>
+              <div class="text-[11px] text-slate-400">${new Date(o.receivedAt).toLocaleString('id-ID')}</div>
             </td>
-            <td class="py-3 px-3 font-mono text-xs font-semibold text-gray-700">${o.customerPhone}</td>
-            <td class="py-3 px-3">
-              <div class="font-medium">${o.weightKg} Kg</div>
-              <div class="text-xs text-gray-500">${o.serviceName}</div>
-            </td>
-            <td class="py-3 px-3">
-              <div class="font-bold">${formatRp(o.totalAmount)}</div>
-              <span class="inline-block px-2 py-0.5 text-[10px] font-bold rounded ${isPaid ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}">
-                ${isPaid ? 'LUNAS (' + o.paymentMethod + ')' : 'SISA: ' + formatRp(o.remainingBalance)}
+            <td class="py-3.5 px-2.5 font-mono text-xs text-slate-600 whitespace-nowrap">${escapeHtml(o.customerPhone)}</td>
+            <td class="py-3.5 px-2.5 min-w-[135px]">${servicesHtml}</td>
+            <td class="py-3.5 px-2.5 whitespace-nowrap">
+              <div class="font-semibold text-slate-900 tabular-nums">${formatRp(o.totalAmount)}</div>
+              <span class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 text-[10px] font-medium rounded-full whitespace-nowrap ring-1 ring-inset ${isPaid ? 'bg-emerald-50 text-emerald-700 ring-emerald-200/70' : 'bg-rose-50 text-rose-700 ring-rose-200/70'}">
+                <span class="w-1.5 h-1.5 rounded-full ${isPaid ? 'bg-emerald-500' : 'bg-rose-500'}"></span>
+                ${isPaid ? 'Lunas · ' + escapeHtml(o.paymentMethod) : 'Sisa ' + formatRp(o.remainingBalance)}
               </span>
             </td>
-            <td class="py-3 px-3">
+            <td class="py-3.5 px-2.5 whitespace-nowrap">
               <select onchange="updateStatus('${o.invoiceNumber}', this.value)"
-                class="border rounded px-2 py-1 text-xs font-semibold bg-white">
+                class="border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-slate-50/70 hover:bg-white transition whitespace-nowrap min-w-[122px] focus:outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-900/5">
                 <option value="QUEUED" ${o.workStatus === 'QUEUED' ? 'selected' : ''}>Antrian Cuci</option>
                 <option value="WASHING" ${o.workStatus === 'WASHING' ? 'selected' : ''}>Sedang Dicuci</option>
                 <option value="IRONING" ${o.workStatus === 'IRONING' ? 'selected' : ''}>Sedang Disetrika</option>
@@ -503,25 +1002,27 @@
                 <option value="PICKED_UP" ${o.workStatus === 'PICKED_UP' ? 'selected' : ''}>Sudah Diambil</option>
               </select>
             </td>
-            <td class="py-3 px-3 text-center space-y-1">
-              <div class="flex justify-center gap-1">
-                <a href="/nota.html?id=${o.publicHash}" target="_blank"
-                  class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-2 py-1 rounded text-xs font-semibold">Nota</a>
-                <a href="https://wa.me/${phoneClean}?text=${waText}" target="_blank"
-                  class="bg-green-600 hover:bg-green-700 text-white px-2 py-1 rounded text-xs font-semibold">WA</a>
+            <td class="py-3.5 px-2.5 whitespace-nowrap">
+              <div class="flex flex-col gap-1.5 w-[124px] mx-auto">
+                <div class="grid grid-cols-2 gap-1.5">
+                  <a href="/nota.html?id=${o.publicHash}" target="_blank"
+                    class="inline-flex items-center justify-center bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-2 py-1 rounded-lg text-[11px] font-medium transition whitespace-nowrap">Nota</a>
+                  <a href="https://wa.me/${phoneClean}?text=${waText}" target="_blank"
+                    class="inline-flex items-center justify-center bg-white border border-slate-200 hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-700 text-slate-700 px-2 py-1 rounded-lg text-[11px] font-medium transition whitespace-nowrap">WA</a>
+                </div>
+                <div class="grid grid-cols-2 gap-1.5">
+                  <button onclick="openEditModal('${o.id}')"
+                    class="inline-flex items-center justify-center bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-2 py-1 rounded-lg text-[11px] font-medium transition whitespace-nowrap">Edit</button>
+                  <button onclick="deleteOrder('${o.id}', '${o.invoiceNumber}')"
+                    class="inline-flex items-center justify-center bg-white border border-slate-200 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 text-slate-500 px-2 py-1 rounded-lg text-[11px] font-medium transition whitespace-nowrap">Hapus</button>
+                </div>
+                ${!isPaid ? `
+                  <button onclick="payOff('${o.invoiceNumber}')"
+                    class="w-full inline-flex items-center justify-center bg-slate-900 hover:bg-slate-800 text-white px-2 py-1.5 rounded-lg text-[11px] font-medium transition whitespace-nowrap">
+                    Lunasi Tagihan
+                  </button>
+                ` : ''}
               </div>
-              <div class="flex justify-center gap-1">
-                <button onclick="openEditModal('${o.id}')"
-                  class="bg-blue-600 hover:bg-blue-700 text-white px-2 py-1 rounded text-[11px] font-semibold">Edit</button>
-                <button onclick="deleteOrder('${o.id}', '${o.invoiceNumber}')"
-                  class="bg-red-600 hover:bg-red-700 text-white px-2 py-1 rounded text-[11px] font-semibold">Hapus</button>
-              </div>
-              ${!isPaid ? `
-                <button onclick="payOff('${o.invoiceNumber}')"
-                  class="w-full bg-amber-500 hover:bg-amber-600 text-white px-2 py-1 rounded text-[11px] font-bold">
-                  Lunasi Tagihan
-                </button>
-              ` : ''}
             </td>
           </tr>
         `;
@@ -535,16 +1036,15 @@
       document.getElementById('editOrderId').value = o.id;
       document.getElementById('editCustomerName').value = o.customerName;
       document.getElementById('editCustomerPhone').value = o.customerPhone;
-      document.getElementById('editServiceName').value = o.serviceName;
-      document.getElementById('editWeightKg').value = o.weightKg;
-      document.getElementById('editPricePerKg').value = o.pricePerKg;
       document.getElementById('editDiscount').value = o.discount;
       document.getElementById('editAmountPaid').value = o.amountPaid;
       document.getElementById('editPaymentMethod').value = o.paymentMethod;
-      
+
+      resetServiceRows('edit', getOrderItems(o));
+
       const garments = JSON.parse(o.garmentDetails || '[]');
       document.getElementById('editGarmentDetails').value = garments.join(', ');
-      
+
       document.getElementById('editModal').classList.remove('hidden');
     }
 
@@ -552,33 +1052,37 @@
       document.getElementById('editModal').classList.add('hidden');
     }
 
-    function updateEditPrice() {
-      const select = document.getElementById('editServiceName');
-      const price = select.options[select.selectedIndex]?.getAttribute('data-price');
-      if (price) document.getElementById('editPricePerKg').value = price;
-    }
-
     document.getElementById('edit-order-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const id = document.getElementById('editOrderId').value;
-      const garmentRaw = document.getElementById('editGarmentDetails').value;
-      const garmentArray = garmentRaw ? garmentRaw.split(',').map(item => item.trim()) : [];
+      const items = collectServiceRows('edit');
+      if (!items.length || items.some(it => !it.serviceName || it.weightKg <= 0)) {
+        alert('Pastikan setiap layanan dipilih dan berat lebih dari 0 Kg.');
+        return;
+      }
 
-      await fetch(`/api/orders/${id}`, {
+      const garmentRaw = document.getElementById('editGarmentDetails').value;
+      const garmentArray = garmentRaw ? garmentRaw.split(',').map(item => item.trim()).filter(Boolean) : [];
+
+      const res = await fetch(`/api/orders/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           customerName: document.getElementById('editCustomerName').value,
           customerPhone: document.getElementById('editCustomerPhone').value,
-          serviceName: document.getElementById('editServiceName').value,
-          weightKg: document.getElementById('editWeightKg').value,
-          pricePerKg: document.getElementById('editPricePerKg').value,
-          discount: document.getElementById('editDiscount').value || 0,
-          amountPaid: document.getElementById('editAmountPaid').value || 0,
+          items,
+          discount: parseInt(document.getElementById('editDiscount').value, 10) || 0,
+          amountPaid: parseInt(document.getElementById('editAmountPaid').value, 10) || 0,
           paymentMethod: document.getElementById('editPaymentMethod').value,
           garmentDetails: garmentArray
         })
       });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || 'Gagal memperbarui transaksi.');
+        return;
+      }
 
       closeEditModal();
       loadOrders();
@@ -611,11 +1115,14 @@
 
     function filterOrders() {
       const q = document.getElementById('searchInput').value.toLowerCase().trim();
-      const filtered = allOrders.filter(o =>
-        o.customerName.toLowerCase().includes(q) ||
-        o.customerPhone.toLowerCase().includes(q) ||
-        o.invoiceNumber.toLowerCase().includes(q)
-      );
+      const filtered = allOrders.filter(o => {
+        const items = getOrderItems(o);
+        const matchService = items.some(it => it.serviceName.toLowerCase().includes(q));
+        return o.customerName.toLowerCase().includes(q) ||
+          o.customerPhone.toLowerCase().includes(q) ||
+          o.invoiceNumber.toLowerCase().includes(q) ||
+          matchService;
+      });
       renderTable(filtered);
     }
 
