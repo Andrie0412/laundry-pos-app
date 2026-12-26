@@ -30,7 +30,7 @@
     <div class="max-w-[1440px] mx-auto px-4 py-3 flex flex-col md:flex-row justify-between items-center gap-3">
       <!-- Brand -->
       <div class="flex items-center gap-2.5">
-        <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-sm shrink-0">
+        <div id="brand-logo-fallback" class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-sm shrink-0">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <rect width="18" height="20" x="3" y="2" rx="3"/>
             <circle cx="12" cy="13" r="5"/>
@@ -38,9 +38,15 @@
             <path d="M7 6h.01M10 6h.01"/>
           </svg>
         </div>
+        <img id="brand-logo-img" src="" alt="Logo" class="hidden w-9 h-9 rounded-xl object-contain bg-white border border-slate-200 p-0.5 shadow-sm shrink-0">
         <div class="leading-tight">
-          <h1 class="text-[15px] font-semibold tracking-tight text-slate-900">LaundryPOS</h1>
-          <p class="text-[11px] text-slate-500">Kasir, Master Data & Pelacakan</p>
+          <h1 id="brand-name" class="text-[15px] font-semibold tracking-tight text-slate-900">LaundryPOS</h1>
+          <div class="flex items-center gap-1.5">
+            <p id="brand-subtitle" class="text-[11px] text-slate-500">Kasir, Master Data & Pelacakan</p>
+            <select id="branch-switcher" onchange="onBranchChange(this.value)"
+              class="hidden text-[11px] font-medium text-slate-700 bg-slate-100 border border-slate-200 rounded-md px-1.5 py-0.5 focus:outline-none focus:border-slate-400">
+            </select>
+          </div>
         </div>
       </div>
 
@@ -60,13 +66,25 @@
         </button>
       </nav>
 
-      <!-- Revenue Pill -->
-      <div class="flex items-center gap-3 bg-slate-50 border border-slate-200/80 rounded-xl px-3.5 py-1.5">
-        <div class="flex items-center gap-1.5">
-          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-          <span class="text-[11px] font-medium text-slate-500 whitespace-nowrap">Pemasukan Masuk</span>
+      <!-- Revenue Pill + User Info -->
+      <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2.5 bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-1.5">
+          <div class="flex items-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+            <span class="text-[11px] font-medium text-slate-500 whitespace-nowrap">Pemasukan</span>
+          </div>
+          <span id="today-revenue" class="text-sm font-semibold text-slate-900 tabular-nums whitespace-nowrap">Rp 0</span>
         </div>
-        <span id="today-revenue" class="text-sm font-semibold text-slate-900 tabular-nums whitespace-nowrap">Rp 0</span>
+        <div class="flex items-center gap-2 bg-white border border-slate-200/80 rounded-xl pl-3 pr-1.5 py-1">
+          <div class="leading-tight text-right hidden sm:block">
+            <div id="user-display-name" class="text-[11px] font-semibold text-slate-800 max-w-[120px] truncate">-</div>
+            <div id="user-role-badge" class="text-[10px] font-medium text-slate-500">-</div>
+          </div>
+          <button type="button" onclick="logout()" title="Keluar"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-medium text-slate-600 hover:text-rose-600 hover:bg-rose-50 transition whitespace-nowrap">
+            Keluar
+          </button>
+        </div>
       </div>
     </div>
   </header>
@@ -421,9 +439,122 @@
     let allOrders = [];
     let allServices = [];
     let allPayments = [];
+    let currentUser = null;
+    let accessibleTenants = [];
+    let activeTenantId = '';
+    let adminContacts = [];
     let newPaymentQrisData = '';
     let editPaymentQrisData = '';
     let editPaymentQrisChanged = false;
+
+    const ROLE_LABELS = {
+      DEVELOPER: 'Developer',
+      OWNER: 'Owner',
+      ADMIN_CABANG: 'Admin Cabang',
+      KASIR: 'Kasir',
+    };
+
+    const isKasir = () => currentUser?.role === 'KASIR';
+    const canManageMaster = () => ['DEVELOPER', 'OWNER', 'ADMIN_CABANG'].includes(currentUser?.role);
+    const tenantQuery = () => activeTenantId ? `?tenantId=${encodeURIComponent(activeTenantId)}` : '';
+
+    async function apiFetch(url, options = {}) {
+      const res = await fetch(url, {
+        ...options,
+        credentials: 'include',
+        headers: {
+          ...(options.headers || {}),
+        },
+      });
+      if (res.status === 401) {
+        window.location.replace('/login.html');
+        throw new Error('Sesi berakhir.');
+      }
+      return res;
+    }
+
+    async function logout() {
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+      window.location.replace('/login.html');
+    }
+
+    function applyBranchBranding(tenant) {
+      if (!tenant) return;
+      document.getElementById('brand-name').innerText = tenant.name || 'LaundryPOS';
+      const logoImg = document.getElementById('brand-logo-img');
+      const logoFallback = document.getElementById('brand-logo-fallback');
+      if (tenant.logoUrl) {
+        logoImg.src = tenant.logoUrl;
+        logoImg.classList.remove('hidden');
+        logoFallback.classList.add('hidden');
+      } else {
+        logoImg.classList.add('hidden');
+        logoFallback.classList.remove('hidden');
+      }
+    }
+
+    function applyRoleUI() {
+      document.getElementById('user-display-name').innerText = currentUser.fullName || currentUser.email;
+      document.getElementById('user-role-badge').innerText = ROLE_LABELS[currentUser.role] || currentUser.role;
+
+      if (!canManageMaster()) {
+        document.getElementById('tab-btn-layanan').classList.add('hidden');
+        document.getElementById('tab-btn-pembayaran').classList.add('hidden');
+        switchTab('kasir');
+      } else {
+        document.getElementById('tab-btn-layanan').classList.remove('hidden');
+        document.getElementById('tab-btn-pembayaran').classList.remove('hidden');
+      }
+
+      const switcher = document.getElementById('branch-switcher');
+      const subtitle = document.getElementById('brand-subtitle');
+      if (accessibleTenants.length > 1) {
+        switcher.innerHTML = accessibleTenants.map(t =>
+          `<option value="${escapeHtml(t.id)}" ${t.id === activeTenantId ? 'selected' : ''}>${escapeHtml(t.name)} (${escapeHtml(t.storeCode)})</option>`
+        ).join('');
+        switcher.classList.remove('hidden');
+        subtitle.classList.add('hidden');
+      } else {
+        switcher.classList.add('hidden');
+        subtitle.classList.remove('hidden');
+        subtitle.innerText = accessibleTenants[0]?.storeCode ? `Kode: ${accessibleTenants[0].storeCode}` : 'Kasir & Pelacakan';
+      }
+
+      applyBranchBranding(accessibleTenants.find(t => t.id === activeTenantId) || accessibleTenants[0]);
+    }
+
+    async function onBranchChange(tenantId) {
+      activeTenantId = tenantId;
+      applyBranchBranding(accessibleTenants.find(t => t.id === activeTenantId));
+      await loadAdminContacts();
+      await loadMasterData();
+      await loadOrders();
+    }
+
+    async function loadAdminContacts() {
+      if (!activeTenantId) return;
+      try {
+        const res = await apiFetch(`/api/tenants/${encodeURIComponent(activeTenantId)}/admin-contacts`);
+        if (res.ok) adminContacts = await res.json();
+      } catch (e) {
+        adminContacts = [];
+      }
+    }
+
+    async function initAuth() {
+      const res = await fetch('/api/auth/me', { credentials: 'include' });
+      if (!res.ok) {
+        window.location.replace('/login.html');
+        return false;
+      }
+      const data = await res.json();
+      currentUser = data.user;
+      accessibleTenants = data.tenants || [];
+      activeTenantId = currentUser.tenantId || accessibleTenants[0]?.id || '';
+      applyRoleUI();
+      await loadAdminContacts();
+      return true;
+    }
 
     const formatRp = (num) => 'Rp ' + Number(num || 0).toLocaleString('id-ID');
 
@@ -708,8 +839,8 @@
     // ================= LOAD MASTER LAYANAN & PEMBAYARAN =================
     async function loadMasterData() {
       const [resSrv, resPay] = await Promise.all([
-        fetch('/api/services'),
-        fetch('/api/payment-methods')
+        apiFetch(`/api/services${tenantQuery()}`),
+        apiFetch(`/api/payment-methods${tenantQuery()}`)
       ]);
       allServices = await resSrv.json();
       allPayments = await resPay.json();
@@ -779,10 +910,11 @@
     // CRUD Layanan
     document.getElementById('service-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      await fetch('/api/services', {
+      await apiFetch('/api/services', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          tenantId: activeTenantId,
           name: document.getElementById('newServiceName').value,
           price: document.getElementById('newServicePrice').value
         })
@@ -798,7 +930,7 @@
       if (!name) return;
       const price = prompt('Ubah Harga Satuan (angka saja):', s.price);
       if (!price) return;
-      await fetch(`/api/services/${id}`, {
+      await apiFetch(`/api/services/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, price })
@@ -808,17 +940,18 @@
 
     async function deleteService(id) {
       if (!confirm('Hapus jenis layanan ini?')) return;
-      await fetch(`/api/services/${id}`, { method: 'DELETE' });
+      await apiFetch(`/api/services/${id}`, { method: 'DELETE' });
       loadMasterData();
     }
 
     // CRUD Metode Pembayaran (dengan Gambar QRIS)
     document.getElementById('payment-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const res = await fetch('/api/payment-methods', {
+      const res = await apiFetch('/api/payment-methods', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          tenantId: activeTenantId,
           name: document.getElementById('newPaymentName').value,
           accountNo: document.getElementById('newPaymentAccountNo').value,
           accountName: document.getElementById('newPaymentAccountName').value,
@@ -878,7 +1011,7 @@
         payload.qrisImage = editPaymentQrisData || '';
       }
 
-      const res = await fetch(`/api/payment-methods/${id}`, {
+      const res = await apiFetch(`/api/payment-methods/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -894,7 +1027,7 @@
 
     async function deletePayment(id) {
       if (!confirm('Hapus metode pembayaran ini?')) return;
-      await fetch(`/api/payment-methods/${id}`, { method: 'DELETE' });
+      await apiFetch(`/api/payment-methods/${id}`, { method: 'DELETE' });
       loadMasterData();
     }
 
@@ -911,6 +1044,7 @@
       const garmentArray = garmentRaw ? garmentRaw.split(',').map(item => item.trim()).filter(Boolean) : [];
 
       const payload = {
+        tenantId: activeTenantId,
         customerName: document.getElementById('customerName').value,
         customerPhone: document.getElementById('customerPhone').value,
         items,
@@ -920,7 +1054,7 @@
         garmentDetails: garmentArray
       };
 
-      const res = await fetch('/api/orders', {
+      const res = await apiFetch('/api/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -940,7 +1074,7 @@
 
     // ================= DAFTAR CUCIAN, EDIT & HAPUS =================
     async function loadOrders() {
-      const res = await fetch('/api/orders');
+      const res = await apiFetch(`/api/orders${tenantQuery()}`);
       allOrders = await res.json();
       renderTable(allOrders);
 
@@ -1010,12 +1144,19 @@
                   <a href="https://wa.me/${phoneClean}?text=${waText}" target="_blank"
                     class="inline-flex items-center justify-center bg-white border border-slate-200 hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-700 text-slate-700 px-2 py-1 rounded-lg text-[11px] font-medium transition whitespace-nowrap">WA</a>
                 </div>
-                <div class="grid grid-cols-2 gap-1.5">
-                  <button onclick="openEditModal('${o.id}')"
-                    class="inline-flex items-center justify-center bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-2 py-1 rounded-lg text-[11px] font-medium transition whitespace-nowrap">Edit</button>
-                  <button onclick="deleteOrder('${o.id}', '${o.invoiceNumber}')"
-                    class="inline-flex items-center justify-center bg-white border border-slate-200 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 text-slate-500 px-2 py-1 rounded-lg text-[11px] font-medium transition whitespace-nowrap">Hapus</button>
-                </div>
+                ${isKasir() ? `
+                  <button type="button" onclick="reportToAdmin('${escapeHtml(o.invoiceNumber)}', '${escapeHtml(o.customerName)}')"
+                    class="w-full inline-flex items-center justify-center bg-white border border-amber-200 hover:bg-amber-50 text-amber-700 px-2 py-1 rounded-lg text-[11px] font-medium transition whitespace-nowrap">
+                    Lapor Admin (WA)
+                  </button>
+                ` : `
+                  <div class="grid grid-cols-2 gap-1.5">
+                    <button onclick="openEditModal('${o.id}')"
+                      class="inline-flex items-center justify-center bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-2 py-1 rounded-lg text-[11px] font-medium transition whitespace-nowrap">Edit</button>
+                    <button onclick="deleteOrder('${o.id}', '${o.invoiceNumber}')"
+                      class="inline-flex items-center justify-center bg-white border border-slate-200 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 text-slate-500 px-2 py-1 rounded-lg text-[11px] font-medium transition whitespace-nowrap">Hapus</button>
+                  </div>
+                `}
                 ${!isPaid ? `
                   <button onclick="payOff('${o.invoiceNumber}')"
                     class="w-full inline-flex items-center justify-center bg-slate-900 hover:bg-slate-800 text-white px-2 py-1.5 rounded-lg text-[11px] font-medium transition whitespace-nowrap">
@@ -1064,7 +1205,7 @@
       const garmentRaw = document.getElementById('editGarmentDetails').value;
       const garmentArray = garmentRaw ? garmentRaw.split(',').map(item => item.trim()).filter(Boolean) : [];
 
-      const res = await fetch(`/api/orders/${id}`, {
+      const res = await apiFetch(`/api/orders/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1088,14 +1229,33 @@
       loadOrders();
     });
 
+    function reportToAdmin(invoiceNumber, customerName) {
+      const contact = adminContacts[0];
+      if (!contact || !contact.phone) {
+        alert('Nomor WhatsApp Admin Cabang belum diatur. Silakan hubungi Admin Cabang secara langsung.');
+        return;
+      }
+      const phone = String(contact.phone).replace(/[^0-9]/g, '').replace(/^0/, '62');
+      const branch = accessibleTenants.find(t => t.id === activeTenantId)?.name || 'Laundry';
+      const msg = encodeURIComponent(
+        `Halo ${contact.fullName}, saya *${currentUser?.fullName || 'Kasir'}* dari *${branch}*.\nMohon izin edit/hapus transaksi:\n• Invoice: ${invoiceNumber}\n• Pelanggan: ${customerName}\n• Alasan: `
+      );
+      window.open(`https://wa.me/${phone}?text=${msg}`, '_blank');
+    }
+
     async function deleteOrder(id, invoiceNumber) {
       if (!confirm(`Yakin ingin MENGHAPUS PERMANEN transaksi ${invoiceNumber}?`)) return;
-      await fetch(`/api/orders/${id}`, { method: 'DELETE' });
+      const res = await apiFetch(`/api/orders/${id}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || 'Tidak dapat menghapus transaksi.');
+        return;
+      }
       loadOrders();
     }
 
     async function updateStatus(invoiceNumber, newStatus) {
-      await fetch(`/api/orders/${invoiceNumber}/status`, {
+      await apiFetch(`/api/orders/${invoiceNumber}/status`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ workStatus: newStatus })
@@ -1105,7 +1265,7 @@
 
     async function payOff(invoiceNumber) {
       if (!confirm('Tandai transaksi ' + invoiceNumber + ' sebagai LUNAS?')) return;
-      await fetch(`/api/orders/${invoiceNumber}/status`, {
+      await apiFetch(`/api/orders/${invoiceNumber}/status`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ payRemaining: true })
@@ -1126,8 +1286,10 @@
       renderTable(filtered);
     }
 
-    // Inisialisasi awal
-    loadMasterData().then(loadOrders);
+    // Inisialisasi awal: wajib cek sesi login dulu
+    initAuth().then((ok) => {
+      if (ok) loadMasterData().then(loadOrders);
+    });
   </script>
 </body>
 </html>

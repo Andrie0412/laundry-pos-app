@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Masuk · LaundryPOS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+</head>
+<body class="bg-slate-50 font-sans text-slate-800 antialiased min-h-screen flex items-center justify-center p-4">
+
+  <main class="w-full max-w-sm">
+    <!-- Brand -->
+    <div class="text-center mb-6">
+      <div class="w-11 h-11 mx-auto mb-3 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-sm">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect width="18" height="20" x="3" y="2" rx="3"/>
+          <circle cx="12" cy="13" r="5"/>
+          <path d="M12 18a2.5 2.5 0 0 0 0-5 2.5 2.5 0 0 1 0-5"/>
+          <path d="M7 6h.01M10 6h.01"/>
+        </svg>
+      </div>
+      <h1 class="text-lg font-semibold tracking-tight text-slate-900">LaundryPOS</h1>
+      <p class="text-xs text-slate-500 mt-0.5">Masuk sesuai akun &amp; cabang Anda</p>
+    </div>
+
+    <!-- Setup Warning (muncul otomatis jika env Supabase Auth belum diisi) -->
+    <div id="config-warning" class="hidden mb-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200/80 text-xs text-amber-800 leading-relaxed">
+      <p class="font-semibold mb-1">Konfigurasi Login Belum Lengkap</p>
+      <p id="config-warning-text"></p>
+    </div>
+
+    <!-- Card Login -->
+    <section class="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.06)] p-6">
+      <form id="login-form" class="space-y-4 text-sm">
+        <div>
+          <label for="email" class="block text-xs font-medium text-slate-600 mb-1.5">Email</label>
+          <input type="email" id="email" required autocomplete="email" placeholder="nama@domain.com"
+            class="w-full border border-slate-200 rounded-lg px-3 py-2 text-slate-900 placeholder:text-slate-400 bg-white transition focus:outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-900/5">
+        </div>
+
+        <div>
+          <label for="password" class="block text-xs font-medium text-slate-600 mb-1.5">Password</label>
+          <div class="relative">
+            <input type="password" id="password" required autocomplete="current-password" placeholder="Masukkan password"
+              class="w-full border border-slate-200 rounded-lg pl-3 pr-16 py-2 text-slate-900 placeholder:text-slate-400 bg-white transition focus:outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-900/5">
+            <button type="button" onclick="togglePassword()" id="toggle-pw-btn"
+              class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-medium text-slate-500 hover:text-slate-800">
+              Lihat
+            </button>
+          </div>
+        </div>
+
+        <div id="error-box" class="hidden p-2.5 rounded-lg bg-rose-50 border border-rose-200/70 text-xs text-rose-700"></div>
+
+        <button type="submit" id="submit-btn"
+          class="w-full bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-sm font-medium py-2.5 rounded-xl shadow-sm transition">
+          Masuk
+        </button>
+      </form>
+    </section>
+
+    <p class="text-center text-[11px] text-slate-400 mt-5 leading-relaxed">
+      Akses diamankan dengan Supabase Auth &amp; Multi-Role Access Control.<br>
+      Lupa password atau butuh akun baru? Hubungi Admin Cabang / Owner Anda.
+    </p>
+  </main>
+
+  <script>
+    function togglePassword() {
+      const pw = document.getElementById('password');
+      const btn = document.getElementById('toggle-pw-btn');
+      if (pw.type === 'password') {
+        pw.type = 'text';
+        btn.innerText = 'Sembunyi';
+      } else {
+        pw.type = 'password';
+        btn.innerText = 'Lihat';
+      }
+    }
+
+    async function checkSessionAndStatus() {
+      try {
+        const resStatus = await fetch('/api/auth/status');
+        if (resStatus.ok) {
+          const status = await resStatus.json();
+          if (!status.configured) {
+            document.getElementById('config-warning').classList.remove('hidden');
+            document.getElementById('config-warning-text').innerText =
+              `Tambahkan ${status.missingKeys.join(', ')} ke file .env (dan Vercel Environment Variables), lalu restart server.`;
+          }
+        }
+      } catch (e) {}
+
+      try {
+        const resMe = await fetch('/api/auth/me', { credentials: 'include' });
+        if (resMe.ok) {
+          window.location.replace('/');
+        }
+      } catch (e) {}
+    }
+
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById('error-box');
+      const btn = document.getElementById('submit-btn');
+      errBox.classList.add('hidden');
+      btn.disabled = true;
+      btn.innerText = 'Memeriksa akun...';
+
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            email: document.getElementById('email').value.trim(),
+            password: document.getElementById('password').value,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || 'Email atau password salah.');
+        }
+        window.location.replace('/');
+      } catch (err) {
+        errBox.innerText = err.message;
+        errBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.innerText = 'Masuk';
+      }
+    });
+
+    checkSessionAndStatus();
+  </script>
+</body>
+</html>

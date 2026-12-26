@@ -3,15 +3,16 @@
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
-"scripts": {
-  "postinstall": "prisma generate",
-  "start": "npx prisma generate && node server.js"
-},
+  "scripts": {
+    "postinstall": "prisma generate",
+    "start": "npx prisma generate && node server.js"
+  },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "@supabase/supabase-js": "2.121.0",
     "cors": "^2.8.6",
     "crypto": "^1.0.1",
     "dotenv": "^18.0.10",

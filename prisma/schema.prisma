@@ -9,14 +9,61 @@ datasource db {
   directUrl = env("DIRECT_URL")
 }
 
+enum UserRole {
+  DEVELOPER
+  OWNER
+  ADMIN_CABANG
+  KASIR
+}
+
+model Owner {
+  id          String   @id @default(uuid())
+  name        String
+  maxBranches Int      @default(1)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  tenants     Tenant[]
+  users       User[]
+}
+
 model Tenant {
-  id           String  @id @default(uuid())
-  storeCode    String  @unique
-  name         String
-  address      String
-  phone        String
-  receiptNotes String
-  orders       Order[]
+  id             String          @id @default(uuid())
+  storeCode      String          @unique
+  ownerId        String?
+  name           String
+  address        String
+  phone          String
+  logoUrl        String?
+  receiptNotes   String
+  isActive       Boolean         @default(true)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  owner          Owner?          @relation(fields: [ownerId], references: [id])
+  orders         Order[]
+  services       Service[]
+  paymentMethods PaymentMethod[]
+  users          User[]
+
+  @@index([ownerId])
+}
+
+model User {
+  id        String   @id
+  email     String   @unique
+  fullName  String
+  phone     String?
+  role      UserRole
+  ownerId   String?
+  tenantId  String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  owner     Owner?   @relation(fields: [ownerId], references: [id])
+  tenant    Tenant?  @relation(fields: [tenantId], references: [id])
+
+  @@index([ownerId])
+  @@index([tenantId])
+  @@index([role])
 }
 
 model Order {
@@ -46,18 +93,28 @@ model Order {
   paidAt           DateTime?
   pickedUpAt       DateTime?
   tenant           Tenant    @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, receivedAt])
 }
 
 model Service {
-  id    String @id @default(uuid())
-  name  String
-  price Int
+  id       String  @id @default(uuid())
+  tenantId String?
+  name     String
+  price    Int
+  tenant   Tenant? @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
 }
 
 model PaymentMethod {
   id          String  @id @default(uuid())
+  tenantId    String?
   name        String
   accountName String?
   accountNo   String?
   qrisImage   String?
+  tenant      Tenant? @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
 }
